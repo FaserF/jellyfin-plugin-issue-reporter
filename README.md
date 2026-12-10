@@ -42,4 +42,5 @@ A **resource-efficient Jellyfin plugin** that monitors installed plugin logs via
 3. Open **Dashboard -> Plugins -> Issue Reporter** to configure authentication (GitHub App PEM, OAuth Device Flow, or PAT) and owner filtering.
 
 ## License
+
 Distributed under the [MIT License](LICENSE).
