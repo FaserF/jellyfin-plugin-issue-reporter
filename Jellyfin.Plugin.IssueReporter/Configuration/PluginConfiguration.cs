@@ -43,6 +43,17 @@ public sealed class PluginConfiguration : BasePluginConfiguration
     // Universal custom mappings: lines of "PluginNameOrAssembly=owner/repo"
     public string CustomRepoMappings { get; set; } = string.Empty;
 
+    // Universal fallback / system-error target (captures Jellyfin core or unmapped plugin errors)
+    public bool EnableSystemErrorReporting { get; set; } = false;
+
+    public string SystemErrorRepo { get; set; } = string.Empty;
+
+    public string SystemErrorMinSeverity { get; set; } = "Error";
+
+    public bool SystemErrorIncludeJellyfinCore { get; set; } = true;
+
+    public bool SystemErrorIncludeUnmappedPlugins { get; set; } = true;
+
     // Anti-spam & deduplication
     public int MinOccurrencesError { get; set; } = 1;
 

@@ -89,7 +89,7 @@ public sealed class IssueReporterCoordinator : BackgroundService
         }
 
         _targets = map;
-        _logMonitor.UpdateTargets(_targets.Values);
+        _logMonitor.UpdateTargets(_targets.Values, cfg);
         _lastDiscovery = DateTimeOffset.UtcNow;
         _store.Stats.LastScanAt = _lastDiscovery.ToString("O");
     }

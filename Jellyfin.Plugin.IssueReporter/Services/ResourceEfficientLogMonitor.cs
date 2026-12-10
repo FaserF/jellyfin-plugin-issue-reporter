@@ -26,18 +26,26 @@ public sealed class ResourceEfficientLogMonitor : ILoggerProvider
         RegexOptions.Compiled);
 
     private volatile Dictionary<string, (string TargetKey, LogLevel MinLevel)> _assemblyRoutes = new(StringComparer.OrdinalIgnoreCase);
+    private volatile (string TargetKey, LogLevel MinLevel, bool IncludeCore, bool IncludeUnmapped)? _systemRoute;
     private long _eventsCaptured;
 
     public ChannelReader<LogEvent> Reader => _channel.Reader;
     public long EventsCaptured => Interlocked.Read(ref _eventsCaptured);
 
-    public void UpdateTargets(IEnumerable<PluginTarget> targets)
+    public void UpdateTargets(IEnumerable<PluginTarget> targets, Configuration.PluginConfiguration? config = null)
     {
         var next = new Dictionary<string, (string TargetKey, LogLevel MinLevel)>(StringComparer.OrdinalIgnoreCase);
+        (string TargetKey, LogLevel MinLevel, bool IncludeCore, bool IncludeUnmapped)? sys = null;
         foreach (var t in targets)
         {
             if (!t.Enabled || string.IsNullOrWhiteSpace(t.FullRepo))
             {
+                continue;
+            }
+
+            if (string.Equals(t.TargetKey, "__system__", StringComparison.OrdinalIgnoreCase))
+            {
+                sys = (t.TargetKey, t.MinSeverity, config?.SystemErrorIncludeJellyfinCore ?? true, config?.SystemErrorIncludeUnmappedPlugins ?? true);
                 continue;
             }
 
@@ -53,6 +61,7 @@ public sealed class ResourceEfficientLogMonitor : ILoggerProvider
         }
 
         _assemblyRoutes = next;
+        _systemRoute = sys;
     }
 
     public ILogger CreateLogger(string categoryName) => new FastPathPluginLogger(this, categoryName);
@@ -71,11 +80,6 @@ public sealed class ResourceEfficientLogMonitor : ILoggerProvider
         }
 
         var routes = _assemblyRoutes;
-        if (routes.Count == 0)
-        {
-            return false;
-        }
-
         foreach (var kvp in routes)
         {
             if (categoryName.StartsWith(kvp.Key, StringComparison.OrdinalIgnoreCase))
@@ -86,6 +90,22 @@ public sealed class ResourceEfficientLogMonitor : ILoggerProvider
                 }
 
                 targetKey = kvp.Value.TargetKey;
+                return true;
+            }
+        }
+
+        var sys = _systemRoute;
+        if (sys.HasValue && level >= sys.Value.MinLevel &&
+            !categoryName.StartsWith("Jellyfin.Plugin.IssueReporter", StringComparison.OrdinalIgnoreCase))
+        {
+            bool isCore = categoryName.StartsWith("Emby.", StringComparison.OrdinalIgnoreCase)
+                || categoryName.StartsWith("Jellyfin.", StringComparison.OrdinalIgnoreCase)
+                || categoryName.StartsWith("MediaBrowser.", StringComparison.OrdinalIgnoreCase)
+                || categoryName.StartsWith("Microsoft.", StringComparison.OrdinalIgnoreCase);
+
+            if ((isCore && sys.Value.IncludeCore) || (!isCore && sys.Value.IncludeUnmapped))
+            {
+                targetKey = sys.Value.TargetKey;
                 return true;
             }
         }

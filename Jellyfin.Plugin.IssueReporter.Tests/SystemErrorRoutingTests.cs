@@ -1,0 +1,71 @@
+using System.Collections.Generic;
+using FluentAssertions;
+using Jellyfin.Plugin.IssueReporter.Configuration;
+using Jellyfin.Plugin.IssueReporter.Models;
+using Jellyfin.Plugin.IssueReporter.Services;
+using Microsoft.Extensions.Logging;
+using Xunit;
+
+namespace Jellyfin.Plugin.IssueReporter.Tests;
+
+public class SystemErrorRoutingTests
+{
+    [Fact]
+    public void TryResolveTarget_ShouldPrioritizePluginTargetOverSystemTarget()
+    {
+        var monitor = new ResourceEfficientLogMonitor();
+        var cfg = new PluginConfiguration
+        {
+            EnableSystemErrorReporting = true,
+            SystemErrorRepo = "example/infra-repo",
+            SystemErrorMinSeverity = "Error",
+            SystemErrorIncludeJellyfinCore = true,
+            SystemErrorIncludeUnmappedPlugins = true,
+        };
+
+        var targets = new List<PluginTarget>
+        {
+            new()
+            {
+                TargetKey = "plugin:streamhub",
+                Name = "StreamHub",
+                AssemblyName = "Jellyfin.Plugin.StreamHub",
+                RepoOwner = "FaserF",
+                RepoName = "jellyfin-streamhub",
+                Enabled = true,
+                MinSeverity = LogLevel.Error,
+            },
+            new()
+            {
+                TargetKey = "__system__",
+                Name = "Jellyfin System",
+                AssemblyName = "Jellyfin.System",
+                RepoOwner = "example",
+                RepoName = "infra-repo",
+                Enabled = true,
+                MinSeverity = LogLevel.Error,
+            },
+        };
+
+        monitor.UpdateTargets(targets, cfg);
+
+        monitor.TryResolveTarget("Jellyfin.Plugin.StreamHub.Services.Sync", LogLevel.Error, out var pluginKey).Should().BeTrue();
+        pluginKey.Should().Be("plugin:streamhub");
+
+        monitor.TryResolveTarget("Emby.Server.Implementations.Library.LibraryManager", LogLevel.Error, out var sysKey).Should().BeTrue();
+        sysKey.Should().Be("__system__");
+
+        monitor.TryResolveTarget("Jellyfin.Plugin.IssueReporter.Services.IssueReporterCoordinator", LogLevel.Error, out _).Should().BeFalse();
+    }
+
+    [Fact]
+    public void PrivacyRedactor_ShouldMaskSensitiveTokensAndIps()
+    {
+        var redactor = new PrivacyRedactorService();
+        redactor.UpdateConfig(new PluginConfiguration { StrictEntropyGuard = true });
+
+        var redacted = redactor.Redact("Failed connecting to 192.168.1.50 with ghp_1234567890abcdef1234567890abcdef1234");
+        redacted.Should().NotContain("192.168.1.50");
+        redacted.Should().NotContain("ghp_1234567890abcdef");
+    }
+}

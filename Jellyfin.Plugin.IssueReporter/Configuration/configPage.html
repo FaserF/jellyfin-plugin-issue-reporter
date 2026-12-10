@@ -87,6 +87,38 @@
                     <textarea is="emby-textarea" id="CustomRepoMappings" rows="3" placeholder="MyCustomPlugin=someone/jellyfin-plugin-custom"></textarea>
                 </div>
 
+                <h3>System &amp; Fallback Error Reporting</h3>
+                <div class="checkboxContainer">
+                    <label>
+                        <input is="emby-checkbox" id="EnableSystemErrorReporting" type="checkbox" />
+                        <span>Enable System &amp; Unmapped Error Reporting (routes non-plugin Jellyfin server errors to a fallback repository)</span>
+                    </label>
+                </div>
+                <div class="inputContainer">
+                    <label class="inputLabel" for="SystemErrorRepo">System / Fallback GitHub Repository (owner/repo)</label>
+                    <input is="emby-input" id="SystemErrorRepo" type="text" placeholder="owner/jellyfin-infra-repo" />
+                </div>
+                <div class="selectContainer">
+                    <label class="selectLabel" for="SystemErrorMinSeverity">System Error Minimum Severity</label>
+                    <select is="emby-select" id="SystemErrorMinSeverity">
+                        <option value="Warning">Warning</option>
+                        <option value="Error">Error</option>
+                        <option value="Critical">Critical</option>
+                    </select>
+                </div>
+                <div class="checkboxContainer">
+                    <label>
+                        <input is="emby-checkbox" id="SystemErrorIncludeJellyfinCore" type="checkbox" />
+                        <span>Capture Jellyfin Core / Hosting Errors (Emby.*, Jellyfin.*, MediaBrowser.*, Microsoft.*)</span>
+                    </label>
+                </div>
+                <div class="checkboxContainer">
+                    <label>
+                        <input is="emby-checkbox" id="SystemErrorIncludeUnmappedPlugins" type="checkbox" />
+                        <span>Capture Unmapped Third-Party Plugin Errors</span>
+                    </label>
+                </div>
+
                 <h3>Anti-Spam &amp; Local Error Filters</h3>
                 <div class="inputContainer">
                     <label class="inputLabel" for="CooldownHours">Cooldown Hours per Fingerprint</label>
@@ -149,6 +181,11 @@
                     page.querySelector('#MinSeverity').value = cfg.MinSeverity || 'Error';
                     page.querySelector('#DryRun').checked = cfg.DryRun !== false;
                     page.querySelector('#CustomRepoMappings').value = cfg.CustomRepoMappings || '';
+                    page.querySelector('#EnableSystemErrorReporting').checked = cfg.EnableSystemErrorReporting === true;
+                    page.querySelector('#SystemErrorRepo').value = cfg.SystemErrorRepo || '';
+                    page.querySelector('#SystemErrorMinSeverity').value = cfg.SystemErrorMinSeverity || 'Error';
+                    page.querySelector('#SystemErrorIncludeJellyfinCore').checked = cfg.SystemErrorIncludeJellyfinCore !== false;
+                    page.querySelector('#SystemErrorIncludeUnmappedPlugins').checked = cfg.SystemErrorIncludeUnmappedPlugins !== false;
                     page.querySelector('#CooldownHours').value = cfg.CooldownHours || 24;
                     page.querySelector('#MaxIssuesPerHour').value = cfg.MaxIssuesPerHour || 5;
                     page.querySelector('#MaxIssuesPerRepoDay').value = cfg.MaxIssuesPerRepoDay || 2;
@@ -182,6 +219,11 @@
                     cfg.MinSeverity = page.querySelector('#MinSeverity').value;
                     cfg.DryRun = page.querySelector('#DryRun').checked;
                     cfg.CustomRepoMappings = page.querySelector('#CustomRepoMappings').value;
+                    cfg.EnableSystemErrorReporting = page.querySelector('#EnableSystemErrorReporting').checked;
+                    cfg.SystemErrorRepo = page.querySelector('#SystemErrorRepo').value.trim();
+                    cfg.SystemErrorMinSeverity = page.querySelector('#SystemErrorMinSeverity').value;
+                    cfg.SystemErrorIncludeJellyfinCore = page.querySelector('#SystemErrorIncludeJellyfinCore').checked;
+                    cfg.SystemErrorIncludeUnmappedPlugins = page.querySelector('#SystemErrorIncludeUnmappedPlugins').checked;
                     cfg.CooldownHours = parseInt(page.querySelector('#CooldownHours').value, 10) || 24;
                     cfg.MaxIssuesPerHour = parseInt(page.querySelector('#MaxIssuesPerHour').value, 10) || 5;
                     cfg.MaxIssuesPerRepoDay = parseInt(page.querySelector('#MaxIssuesPerRepoDay').value, 10) || 2;

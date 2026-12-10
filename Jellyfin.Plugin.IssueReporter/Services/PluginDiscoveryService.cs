@@ -28,8 +28,10 @@ public sealed class PluginDiscoveryService
         ["Emby"] = "FaserF/emby-jellyfin",
         ["Jellyfin.Plugin.Crunchyroll"] = "FaserF/crunchyroll-jellyfin",
         ["Crunchyroll"] = "FaserF/crunchyroll-jellyfin",
-        ["Jellyfin.Plugin.AnimeKai"] = "FaserF/animekai-jellyfin",
-        ["AnimeKai"] = "FaserF/animekai-jellyfin",
+        ["Jellyfin.Plugin.StreamHub"] = "FaserF/jellyfin-streamhub",
+        ["StreamHub"] = "FaserF/jellyfin-streamhub",
+        ["Jellyfin.Plugin.AnimeKai"] = "FaserF/jellyfin-streamhub",
+        ["AnimeKai"] = "FaserF/jellyfin-streamhub",
         ["Jellyfin.Plugin.AiCompanion"] = "FaserF/jellyfin-ai-companion",
         ["AI Companion"] = "FaserF/jellyfin-ai-companion",
         ["Jellyfin.Plugin.MediathekViewDL"] = "FaserF/jellyfin-plugin-MediathekViewDL",
@@ -96,7 +98,30 @@ public sealed class PluginDiscoveryService
             });
         }
 
-        return ApplyPolicies(targets, config);
+        var result = ApplyPolicies(targets, config);
+        if (config.EnableSystemErrorReporting)
+        {
+            var (sysOwner, sysRepo) = ParseGitHubRepo(config.SystemErrorRepo);
+            if (!string.IsNullOrWhiteSpace(sysOwner) && !string.IsNullOrWhiteSpace(sysRepo))
+            {
+                result.Add(new PluginTarget
+                {
+                    TargetKey = "__system__",
+                    PluginId = "jellyfin-system",
+                    Name = "Jellyfin System",
+                    AssemblyName = "Jellyfin.System",
+                    Version = "server",
+                    RepoOwner = sysOwner,
+                    RepoName = sysRepo,
+                    RepoUrl = $"https://github.com/{sysOwner}/{sysRepo}",
+                    Channel = "stable",
+                    Enabled = true,
+                    MinSeverity = ParseLogLevel(config.SystemErrorMinSeverity),
+                });
+            }
+        }
+
+        return result;
     }
 
     public static List<PluginTarget> ApplyPolicies(List<PluginTarget> targets, PluginConfiguration config)
