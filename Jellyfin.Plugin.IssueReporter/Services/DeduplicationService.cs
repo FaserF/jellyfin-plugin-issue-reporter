@@ -18,6 +18,8 @@ public sealed class DeduplicationService
     private static readonly Regex VersionRegex = new(@"\bv?(\d+\.\d+(?:\.\d+)?(?:\.\d+)?)\b", RegexOptions.Compiled);
     private static readonly Regex HexRegex = new(@"\b0x[0-9a-fA-F]+\b", RegexOptions.Compiled);
     private static readonly Regex NumRegex = new(@"\b\d{4,}\b", RegexOptions.Compiled);
+    private static readonly Regex QuotedPathRegex = new(@"""(?:[^""\\]|\\.)*""", RegexOptions.Compiled);
+    private static readonly Regex UnixPathRegex = new(@"(?:/[\w.\-() ]+){2,}", RegexOptions.Compiled);
 
     private readonly GitHubApiClient _github;
 
@@ -29,6 +31,12 @@ public sealed class DeduplicationService
     public static string ComputeFingerprint(PluginTarget target, LogEvent ev)
     {
         var norm = ev.Message.Trim();
+        if (string.Equals(target.TargetKey, "__system__", StringComparison.OrdinalIgnoreCase))
+        {
+            norm = QuotedPathRegex.Replace(norm, "\"<PATH>\"");
+            norm = UnixPathRegex.Replace(norm, "<PATH>");
+        }
+
         norm = HexRegex.Replace(norm, "<HEX>");
         norm = NumRegex.Replace(norm, "<NUM>");
         norm = Regex.Replace(norm, @"\s+", " ").ToLowerInvariant();

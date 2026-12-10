@@ -68,4 +68,15 @@ public class SystemErrorRoutingTests
         redacted.Should().NotContain("192.168.1.50");
         redacted.Should().NotContain("ghp_1234567890abcdef");
     }
+
+    [Fact]
+    public void Deduplication_ShouldGroupSystemErrorsWithDifferentFilePathsIntoOneFingerprint()
+    {
+        var sysTarget = new PluginTarget { TargetKey = "__system__", AssemblyName = "Jellyfin.System" };
+        var ev1 = new LogEvent { CategoryName = "MediaBrowser.Providers.Movies.MovieMetadataService", Message = "Error in \"Probe Provider\" for \"/data/movies/MovieA (2025)/MovieA.mp4\"", ExceptionType = "IOException" };
+        var ev2 = new LogEvent { CategoryName = "MediaBrowser.Providers.Movies.MovieMetadataService", Message = "Error in \"Probe Provider\" for \"/data/movies/MovieB (2026)/MovieB.mkv\"", ExceptionType = "IOException" };
+
+        DeduplicationService.ComputeFingerprint(sysTarget, ev1)
+            .Should().Be(DeduplicationService.ComputeFingerprint(sysTarget, ev2));
+    }
 }
