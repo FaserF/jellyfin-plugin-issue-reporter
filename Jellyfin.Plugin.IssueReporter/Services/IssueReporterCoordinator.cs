@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Jellyfin.Plugin.IssueReporter.Configuration;
@@ -28,10 +30,15 @@ public sealed class IssueReporterCoordinator : BackgroundService
     private readonly IssueTemplateEngine _templateEngine;
     private readonly StateStoreService _store;
     private readonly ILogger<IssueReporterCoordinator> _logger;
+    private readonly ILoggerFactory? _loggerFactory;
 
     private readonly ConcurrentDictionary<string, byte> _inFlightFps = new();
     private Dictionary<string, PluginTarget> _targets = new();
     private DateTimeOffset _lastDiscovery = DateTimeOffset.MinValue;
+    private DateTimeOffset _lastMaintenance = DateTimeOffset.MinValue;
+    private bool _providerAttached;
+    private string? _tailedLogPath;
+    private long _tailedLogOffset;
 
     public IssueReporterCoordinator(
         IPluginManager pluginManager,
@@ -45,7 +52,8 @@ public sealed class IssueReporterCoordinator : BackgroundService
         DeduplicationService dedup,
         IssueTemplateEngine templateEngine,
         StateStoreService store,
-        ILogger<IssueReporterCoordinator> logger)
+        ILogger<IssueReporterCoordinator> logger,
+        ILoggerFactory? loggerFactory = null)
     {
         _pluginManager = pluginManager;
         _appHost = appHost;
@@ -59,6 +67,7 @@ public sealed class IssueReporterCoordinator : BackgroundService
         _templateEngine = templateEngine;
         _store = store;
         _logger = logger;
+        _loggerFactory = loggerFactory;
     }
 
     public IReadOnlyDictionary<string, PluginTarget> Targets => _targets;
@@ -91,13 +100,18 @@ public sealed class IssueReporterCoordinator : BackgroundService
         {
             _store.Load();
             RefreshConfiguration();
+            if (!_providerAttached && _loggerFactory is not null)
+            {
+                _loggerFactory.AddProvider(_logMonitor);
+                _providerAttached = true;
+            }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogError(ex, "Issue Reporter initialization failed; will retry on next timer tick");
         }
 
-        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(10));
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(60));
         var reader = _logMonitor.Reader;
 
         while (!stoppingToken.IsCancellationRequested)
@@ -119,16 +133,75 @@ public sealed class IssueReporterCoordinator : BackgroundService
             }
             else
             {
+                PollLatestLogFile();
                 if (DateTimeOffset.UtcNow - _lastDiscovery > TimeSpan.FromMinutes(30))
                 {
                     RefreshConfiguration();
                 }
 
-                await FlushRetryQueueAsync(CurrentConfig, stoppingToken);
-                _store.Stats.ApiCircuitOpen = _github.IsCircuitOpen;
-                _store.Stats.RateLimitRemaining = _github.RateLimitRemaining;
-                _store.Save();
+                if (DateTimeOffset.UtcNow - _lastMaintenance > TimeSpan.FromMinutes(10))
+                {
+                    _lastMaintenance = DateTimeOffset.UtcNow;
+                    await FlushRetryQueueAsync(CurrentConfig, stoppingToken);
+                    _store.Stats.ApiCircuitOpen = _github.IsCircuitOpen;
+                    _store.Stats.RateLimitRemaining = _github.RateLimitRemaining;
+                    _store.Save();
+                }
             }
+        }
+    }
+
+    internal int PollLatestLogFile()
+    {
+        try
+        {
+            var logDir = _appPaths.LogDirectoryPath;
+            if (string.IsNullOrWhiteSpace(logDir) || !Directory.Exists(logDir))
+            {
+                return 0;
+            }
+
+            var latest = Directory.EnumerateFiles(logDir, "log_*.log")
+                .OrderByDescending(File.GetLastWriteTimeUtc)
+                .FirstOrDefault();
+            if (string.IsNullOrWhiteSpace(latest))
+            {
+                return 0;
+            }
+
+            if (!string.Equals(_tailedLogPath, latest, StringComparison.Ordinal))
+            {
+                _tailedLogPath = latest;
+                var len = new FileInfo(latest).Length;
+                _tailedLogOffset = Math.Max(0, len - 128_000);
+            }
+
+            using var fs = new FileStream(latest, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            if (fs.Length < _tailedLogOffset)
+            {
+                _tailedLogOffset = 0;
+            }
+
+            if (fs.Length == _tailedLogOffset)
+            {
+                return 0;
+            }
+
+            fs.Seek(_tailedLogOffset, SeekOrigin.Begin);
+            using var sr = new StreamReader(fs, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+            var lines = new List<string>();
+            while (sr.ReadLine() is { } line)
+            {
+                lines.Add(line);
+            }
+
+            _tailedLogOffset = fs.Position;
+            return lines.Count > 0 ? _logMonitor.ParseAndIngestLogLines(lines) : 0;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogDebug(ex, "Issue Reporter log tail poll skipped due to transient I/O");
+            return 0;
         }
     }
 

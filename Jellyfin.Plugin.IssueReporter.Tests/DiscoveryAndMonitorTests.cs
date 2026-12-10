@@ -101,4 +101,42 @@ public sealed class DiscoveryAndMonitorTests
             ResourceEfficientLogMonitor.InReporterPipeline.Value = false;
         }
     }
+
+    [Fact]
+    public void ParseAndIngestLogLines_CapturesPluginErrorsWithMultilineStackTrace()
+    {
+        var monitor = new ResourceEfficientLogMonitor();
+        monitor.UpdateTargets(new[]
+        {
+            new PluginTarget
+            {
+                TargetKey = "plugin:jellyfin.plugin.youtube",
+                Name = "YouTube",
+                AssemblyName = "Jellyfin.Plugin.YouTube",
+                RepoOwner = "FaserF",
+                RepoName = "youtube-jellyfin",
+                Enabled = true,
+                MinSeverity = LogLevel.Warning,
+            },
+        });
+
+        var lines = new[]
+        {
+            "[2026-12-10 19:00:00.123 +01:00] [INF] [12] Emby.Server: Normal info line",
+            "[2026-12-10 19:00:01.456 +01:00] [ERR] [14] Jellyfin.Plugin.YouTube.Api.YouTubeApiClient: Failed to load playlist",
+            "System.InvalidOperationException: Broken response",
+            "   at Jellyfin.Plugin.YouTube.Api.YouTubeApiClient.GetPlaylist()",
+            "[2026-12-10 19:00:02.000 +01:00] [WRN] [15] Jellyfin.Plugin.Other: Unmonitored plugin warning",
+        };
+
+        var count = monitor.ParseAndIngestLogLines(lines);
+        count.Should().Be(1);
+        monitor.Reader.TryRead(out var ev).Should().BeTrue();
+        ev!.TargetKey.Should().Be("plugin:jellyfin.plugin.youtube");
+        ev.Level.Should().Be(LogLevel.Error);
+        ev.Message.Should().Contain("Failed to load playlist");
+        ev.ExceptionType.Should().Be("System.InvalidOperationException");
+        ev.ExceptionText.Should().Contain("GetPlaylist");
+        monitor.Reader.TryRead(out _).Should().BeFalse();
+    }
 }

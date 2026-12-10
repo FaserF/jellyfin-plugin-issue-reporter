@@ -128,7 +128,10 @@ public sealed class PluginDiscoveryService
         }
 
         var defaultLevel = ParseLogLevel(config.MinSeverity);
-        var defaultMode = config.DryRun ? "dry_run" : "approval";
+        var configuredMode = string.Equals(config.DefaultMode, "approval", StringComparison.OrdinalIgnoreCase)
+            ? "approval"
+            : "auto";
+        var defaultMode = config.DryRun ? "dry_run" : configuredMode;
 
         foreach (var t in targets)
         {

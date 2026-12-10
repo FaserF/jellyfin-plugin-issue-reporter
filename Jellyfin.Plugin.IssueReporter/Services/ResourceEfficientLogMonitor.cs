@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Channels;
 using Jellyfin.Plugin.IssueReporter.Models;
@@ -20,9 +21,15 @@ public sealed class ResourceEfficientLogMonitor : ILoggerProvider
         SingleWriter = false,
     });
 
+    private static readonly Regex JellyfinLogLineRegex = new(
+        @"^\[(?<ts>[^\]]+)\]\s+\[(?<lvl>WRN|ERR|FTL|INF|DBG|VRB)\]\s+\[\d+\]\s+(?<cat>[^:\s]+):\s*(?<msg>.*)$",
+        RegexOptions.Compiled);
+
     private volatile Dictionary<string, (string TargetKey, LogLevel MinLevel)> _assemblyRoutes = new(StringComparer.OrdinalIgnoreCase);
+    private long _eventsCaptured;
 
     public ChannelReader<LogEvent> Reader => _channel.Reader;
+    public long EventsCaptured => Interlocked.Read(ref _eventsCaptured);
 
     public void UpdateTargets(IEnumerable<PluginTarget> targets)
     {
@@ -109,6 +116,93 @@ public sealed class ResourceEfficientLogMonitor : ILoggerProvider
             TimestampUtc = DateTimeOffset.UtcNow.ToString("O"),
         };
 
+        Interlocked.Increment(ref _eventsCaptured);
+        _channel.Writer.TryWrite(ev);
+    }
+
+    public int ParseAndIngestLogLines(IEnumerable<string> lines)
+    {
+        var ingested = 0;
+        string? curTarget = null;
+        string? curCat = null;
+        var curLevel = LogLevel.None;
+        string? curMsg = null;
+        var excLines = new List<string>();
+
+        void Flush()
+        {
+            if (curTarget is not null && curCat is not null && curMsg is not null)
+            {
+                var excText = excLines.Count > 0 ? string.Join(Environment.NewLine, excLines) : string.Empty;
+                var excType = excLines.Count > 0
+                    ? excLines[0].Split(':', 2)[0].Trim()
+                    : string.Empty;
+                EnqueueWithExceptionText(curTarget, curCat, curLevel, curMsg, excText, excType);
+                ingested++;
+            }
+
+            curTarget = null;
+            curCat = null;
+            curLevel = LogLevel.None;
+            curMsg = null;
+            excLines.Clear();
+        }
+
+        foreach (var line in lines)
+        {
+            var m = JellyfinLogLineRegex.Match(line);
+            if (m.Success)
+            {
+                Flush();
+                var lvl = m.Groups["lvl"].Value switch
+                {
+                    "WRN" => LogLevel.Warning,
+                    "ERR" => LogLevel.Error,
+                    "FTL" => LogLevel.Critical,
+                    _ => LogLevel.Information,
+                };
+                var cat = m.Groups["cat"].Value;
+                if (TryResolveTarget(cat, lvl, out var targetKey))
+                {
+                    curTarget = targetKey;
+                    curCat = cat;
+                    curLevel = lvl;
+                    curMsg = m.Groups["msg"].Value;
+                }
+            }
+            else if (curTarget is not null && excLines.Count < 40)
+            {
+                excLines.Add(line);
+            }
+        }
+
+        Flush();
+        return ingested;
+    }
+
+    private void EnqueueWithExceptionText(string targetKey, string categoryName, LogLevel level, string message, string exceptionText, string exceptionType)
+    {
+        if (categoryName.StartsWith("Jellyfin.Plugin.IssueReporter", StringComparison.OrdinalIgnoreCase) &&
+            (message.Contains("Leak Guard", StringComparison.OrdinalIgnoreCase) ||
+             message.Contains("Anti-flood breaker", StringComparison.OrdinalIgnoreCase) ||
+             message.Contains("GitHub API", StringComparison.OrdinalIgnoreCase)))
+        {
+            return;
+        }
+
+        var ev = new LogEvent
+        {
+            TargetKey = targetKey,
+            CategoryName = categoryName,
+            Level = level,
+            Severity = level >= LogLevel.Critical ? "CRITICAL" : level >= LogLevel.Error ? "ERROR" : "WARNING",
+            Message = message.Length > 2000 ? message[..2000] : message,
+            ExceptionText = exceptionText.Length > 4000 ? exceptionText[..4000] : exceptionText,
+            ExceptionType = exceptionType,
+            TimestampUtc = DateTimeOffset.UtcNow.ToString("O"),
+        };
+
+        Interlocked.Increment(ref _eventsCaptured);
         _channel.Writer.TryWrite(ev);
     }
 

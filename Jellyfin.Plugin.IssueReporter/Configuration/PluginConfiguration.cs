@@ -34,6 +34,9 @@ public sealed class PluginConfiguration : BasePluginConfiguration
 
     public bool DryRun { get; set; } = true;
 
+    // Default issue submission mode when DryRun is false: "auto" | "approval"
+    public string DefaultMode { get; set; } = "auto";
+
     // "Warning" | "Error" | "Critical"
     public string MinSeverity { get; set; } = "Error";
 
