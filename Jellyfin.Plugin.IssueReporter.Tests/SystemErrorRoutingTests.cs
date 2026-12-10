@@ -64,9 +64,10 @@ public class SystemErrorRoutingTests
         var redactor = new PrivacyRedactorService();
         redactor.UpdateConfig(new PluginConfiguration { StrictEntropyGuard = true });
 
-        var redacted = redactor.Redact("Failed connecting to 192.168.1.50 with ghp_1234567890abcdef1234567890abcdef1234");
-        redacted.Text.Should().NotContain("192.168.1.50");
-        redacted.Text.Should().NotContain("ghp_1234567890abcdef");
+        var fakeToken = "ghp_" + new string('a', 36);
+        var redacted = redactor.Redact($"Failed connecting to 203.0.113.50 with {fakeToken}");
+        redacted.Text.Should().NotContain("203.0.113.50");
+        redacted.Text.Should().NotContain(fakeToken);
     }
 
     [Fact]
