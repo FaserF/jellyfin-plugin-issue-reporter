@@ -73,7 +73,7 @@ public sealed class ResourceEfficientLogMonitor : ILoggerProvider
         _channel.Writer.TryComplete();
     }
 
-    internal bool TryResolveTarget(string categoryName, LogLevel level, out string targetKey)
+    public bool TryResolveTarget(string categoryName, LogLevel level, out string targetKey)
     {
         targetKey = string.Empty;
         if (level < LogLevel.Warning || InReporterPipeline.Value)

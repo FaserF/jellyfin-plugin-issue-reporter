@@ -65,8 +65,8 @@ public class SystemErrorRoutingTests
         redactor.UpdateConfig(new PluginConfiguration { StrictEntropyGuard = true });
 
         var redacted = redactor.Redact("Failed connecting to 192.168.1.50 with ghp_1234567890abcdef1234567890abcdef1234");
-        redacted.Should().NotContain("192.168.1.50");
-        redacted.Should().NotContain("ghp_1234567890abcdef");
+        redacted.Text.Should().NotContain("192.168.1.50");
+        redacted.Text.Should().NotContain("ghp_1234567890abcdef");
     }
 
     [Fact]
