@@ -25,8 +25,10 @@ public sealed class ResourceEfficientLogMonitor : ILoggerProvider
         @"^\[(?<ts>[^\]]+)\]\s+\[(?<lvl>WRN|ERR|FTL|INF|DBG|VRB)\]\s+\[\d+\]\s+(?<cat>[^:\s]+):\s*(?<msg>.*)$",
         RegexOptions.Compiled);
 
+    private sealed record SystemRoute(string TargetKey, LogLevel MinLevel, bool IncludeCore, bool IncludeUnmapped);
+
     private volatile Dictionary<string, (string TargetKey, LogLevel MinLevel)> _assemblyRoutes = new(StringComparer.OrdinalIgnoreCase);
-    private volatile (string TargetKey, LogLevel MinLevel, bool IncludeCore, bool IncludeUnmapped)? _systemRoute;
+    private volatile SystemRoute? _systemRoute;
     private long _eventsCaptured;
 
     public ChannelReader<LogEvent> Reader => _channel.Reader;
@@ -35,7 +37,7 @@ public sealed class ResourceEfficientLogMonitor : ILoggerProvider
     public void UpdateTargets(IEnumerable<PluginTarget> targets, Configuration.PluginConfiguration? config = null)
     {
         var next = new Dictionary<string, (string TargetKey, LogLevel MinLevel)>(StringComparer.OrdinalIgnoreCase);
-        (string TargetKey, LogLevel MinLevel, bool IncludeCore, bool IncludeUnmapped)? sys = null;
+        SystemRoute? sys = null;
         foreach (var t in targets)
         {
             if (!t.Enabled || string.IsNullOrWhiteSpace(t.FullRepo))
@@ -45,7 +47,7 @@ public sealed class ResourceEfficientLogMonitor : ILoggerProvider
 
             if (string.Equals(t.TargetKey, "__system__", StringComparison.OrdinalIgnoreCase))
             {
-                sys = (t.TargetKey, t.MinSeverity, config?.SystemErrorIncludeJellyfinCore ?? true, config?.SystemErrorIncludeUnmappedPlugins ?? true);
+                sys = new SystemRoute(t.TargetKey, t.MinSeverity, config?.SystemErrorIncludeJellyfinCore ?? true, config?.SystemErrorIncludeUnmappedPlugins ?? true);
                 continue;
             }
 
@@ -95,7 +97,7 @@ public sealed class ResourceEfficientLogMonitor : ILoggerProvider
         }
 
         var sys = _systemRoute;
-        if (sys.HasValue && level >= sys.Value.MinLevel &&
+        if (sys is not null && level >= sys.MinLevel &&
             !categoryName.StartsWith("Jellyfin.Plugin.IssueReporter", StringComparison.OrdinalIgnoreCase))
         {
             bool isCore = categoryName.StartsWith("Emby.", StringComparison.OrdinalIgnoreCase)
@@ -103,9 +105,9 @@ public sealed class ResourceEfficientLogMonitor : ILoggerProvider
                 || categoryName.StartsWith("MediaBrowser.", StringComparison.OrdinalIgnoreCase)
                 || categoryName.StartsWith("Microsoft.", StringComparison.OrdinalIgnoreCase);
 
-            if ((isCore && sys.Value.IncludeCore) || (!isCore && sys.Value.IncludeUnmapped))
+            if ((isCore && sys.IncludeCore) || (!isCore && sys.IncludeUnmapped))
             {
-                targetKey = sys.Value.TargetKey;
+                targetKey = sys.TargetKey;
                 return true;
             }
         }
