@@ -113,40 +113,59 @@ public sealed class IssueReporterCoordinator : BackgroundService
 
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(60));
         var reader = _logMonitor.Reader;
+        var waitRead = reader.WaitToReadAsync(stoppingToken).AsTask();
+        var waitTick = timer.WaitForNextTickAsync(stoppingToken).AsTask();
 
         while (!stoppingToken.IsCancellationRequested)
         {
-            var waitRead = reader.WaitToReadAsync(stoppingToken).AsTask();
-            var waitTick = timer.WaitForNextTickAsync(stoppingToken).AsTask();
-            var completed = await Task.WhenAny(waitRead, waitTick);
-
-            if (completed == waitRead && await waitRead)
+            try
             {
-                // Coalesce burst log entries briefly
-                await Task.Delay(TimeSpan.FromSeconds(2), stoppingToken);
-                while (reader.TryRead(out var ev))
-                {
-                    await ProcessEventAsync(ev, CurrentConfig, stoppingToken);
-                }
+                var completed = await Task.WhenAny(waitRead, waitTick).ConfigureAwait(false);
 
-                _store.Save();
+                if (completed == waitRead)
+                {
+                    var hasData = await waitRead.ConfigureAwait(false);
+                    waitRead = reader.WaitToReadAsync(stoppingToken).AsTask();
+                    if (hasData)
+                    {
+                        // Coalesce burst log entries briefly
+                        await Task.Delay(TimeSpan.FromSeconds(2), stoppingToken).ConfigureAwait(false);
+                        while (reader.TryRead(out var ev))
+                        {
+                            await ProcessEventAsync(ev, CurrentConfig, stoppingToken).ConfigureAwait(false);
+                        }
+
+                        _store.Save();
+                    }
+                }
+                else
+                {
+                    await waitTick.ConfigureAwait(false);
+                    waitTick = timer.WaitForNextTickAsync(stoppingToken).AsTask();
+                    PollLatestLogFile();
+                    if (DateTimeOffset.UtcNow - _lastDiscovery > TimeSpan.FromMinutes(30))
+                    {
+                        RefreshConfiguration();
+                    }
+
+                    if (DateTimeOffset.UtcNow - _lastMaintenance > TimeSpan.FromMinutes(10))
+                    {
+                        _lastMaintenance = DateTimeOffset.UtcNow;
+                        await FlushRetryQueueAsync(CurrentConfig, stoppingToken).ConfigureAwait(false);
+                        _store.Stats.ApiCircuitOpen = _github.IsCircuitOpen;
+                        _store.Stats.RateLimitRemaining = _github.RateLimitRemaining;
+                        _store.Save();
+                    }
+                }
             }
-            else
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
-                PollLatestLogFile();
-                if (DateTimeOffset.UtcNow - _lastDiscovery > TimeSpan.FromMinutes(30))
-                {
-                    RefreshConfiguration();
-                }
-
-                if (DateTimeOffset.UtcNow - _lastMaintenance > TimeSpan.FromMinutes(10))
-                {
-                    _lastMaintenance = DateTimeOffset.UtcNow;
-                    await FlushRetryQueueAsync(CurrentConfig, stoppingToken);
-                    _store.Stats.ApiCircuitOpen = _github.IsCircuitOpen;
-                    _store.Stats.RateLimitRemaining = _github.RateLimitRemaining;
-                    _store.Save();
-                }
+                break;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Issue Reporter loop iteration failed; continuing.");
+                await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken).ConfigureAwait(false);
             }
         }
     }
