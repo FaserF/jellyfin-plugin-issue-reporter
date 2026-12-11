@@ -39,3 +39,9 @@ npm-debug.log
 # OS
 .DS_Store
 Thumbs.db
+
+# Security: credentials and environment files
+.env
+.env.local
+*.pem
+*.key
