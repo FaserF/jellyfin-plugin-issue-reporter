@@ -80,4 +80,23 @@ public class SystemErrorRoutingTests
         DeduplicationService.ComputeFingerprint(sysTarget, ev1)
             .Should().Be(DeduplicationService.ComputeFingerprint(sysTarget, ev2));
     }
+
+    [Fact]
+    public void DiscoverPlugins_SystemTarget_ShouldUseAutoModeWhenDryRunFalse()
+    {
+        var svc = new PluginDiscoveryService();
+        var cfg = new PluginConfiguration
+        {
+            DryRun = false,
+            DefaultMode = "auto",
+            EnableSystemErrorReporting = true,
+            SystemErrorRepo = "FaserF/Jarvis",
+            SystemErrorMinSeverity = "Error",
+        };
+
+        var targets = svc.DiscoverPlugins(System.Array.Empty<MediaBrowser.Common.Plugins.IPlugin>(), cfg);
+        var sys = targets.Should().ContainSingle(t => t.TargetKey == "__system__").Subject;
+        sys.Mode.Should().Be("auto");
+        sys.Enabled.Should().BeTrue();
+    }
 }

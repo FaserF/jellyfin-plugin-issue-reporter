@@ -344,34 +344,51 @@ public sealed class GitHubApiClient
     {
         CheckProactiveLimits("core");
         var client = _httpClientFactory.CreateClient();
-        using var req = new HttpRequestMessage(HttpMethod.Post, url);
-        req.Headers.UserAgent.ParseAdd("jellyfin-plugin-issue-reporter");
-        req.Headers.Accept.ParseAdd("application/vnd.github+json");
-        req.Headers.Authorization = new AuthenticationHeaderValue("token", token);
-        req.Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
+        var jsonPayload = JsonSerializer.Serialize(payload);
 
-        try
+        for (var attempt = 0; attempt < 2; attempt++)
         {
-            using var resp = await client.SendAsync(req, ct);
-            UpdateRateLimits(resp.Headers);
-            var text = await resp.Content.ReadAsStringAsync(ct);
-            ThrowIfErrorStatus(resp, text, "core");
-            RecordSuccess();
-            using var doc = JsonDocument.Parse(text);
-            var num = doc.RootElement.TryGetProperty("number", out var n) ? n.GetInt32() : 0;
-            var html = doc.RootElement.TryGetProperty("html_url", out var h) ? (h.GetString() ?? string.Empty) : string.Empty;
-            return (num, html);
+            using var req = new HttpRequestMessage(HttpMethod.Post, url);
+            req.Headers.UserAgent.ParseAdd("jellyfin-plugin-issue-reporter");
+            req.Headers.Accept.ParseAdd("application/vnd.github+json");
+            req.Headers.Authorization = new AuthenticationHeaderValue("token", token);
+            req.Content = new StringContent(jsonPayload, Encoding.UTF8, "application/json");
+
+            try
+            {
+                using var resp = await client.SendAsync(req, ct);
+                UpdateRateLimits(resp.Headers);
+                var text = await resp.Content.ReadAsStringAsync(ct);
+                ThrowIfErrorStatus(resp, text, "core");
+                RecordSuccess();
+                using var doc = JsonDocument.Parse(text);
+                var num = doc.RootElement.TryGetProperty("number", out var n) ? n.GetInt32() : 0;
+                var html = doc.RootElement.TryGetProperty("html_url", out var h) ? (h.GetString() ?? string.Empty) : string.Empty;
+                return (num, html);
+            }
+            catch (HttpRequestException ex) when (attempt == 0)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(1500), ct);
+            }
+            catch (HttpRequestException ex)
+            {
+                RecordFailure();
+                var detail = ex.InnerException?.Message;
+                var msg = string.IsNullOrWhiteSpace(detail) ? ex.Message : $"{ex.Message} ({detail})";
+                throw new GitHubNetworkException($"Network error posting to GitHub: {msg}");
+            }
+            catch (TaskCanceledException ex) when (!ct.IsCancellationRequested && attempt == 0)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(1500), ct);
+            }
+            catch (TaskCanceledException ex) when (!ct.IsCancellationRequested)
+            {
+                RecordFailure();
+                throw new GitHubNetworkException($"Timeout posting to GitHub: {ex.Message}");
+            }
         }
-        catch (HttpRequestException ex)
-        {
-            RecordFailure();
-            throw new GitHubNetworkException($"Network error posting to GitHub: {ex.Message}");
-        }
-        catch (TaskCanceledException ex) when (!ct.IsCancellationRequested)
-        {
-            RecordFailure();
-            throw new GitHubNetworkException($"Timeout posting to GitHub: {ex.Message}");
-        }
+
+        throw new GitHubNetworkException("Network error posting to GitHub: exhausted retries.");
     }
 
     private async Task<(HttpStatusCode Status, string Body, string? ETag)> SendGetAsync(

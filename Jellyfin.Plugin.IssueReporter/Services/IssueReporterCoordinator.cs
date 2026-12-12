@@ -148,7 +148,7 @@ public sealed class IssueReporterCoordinator : BackgroundService
                         RefreshConfiguration();
                     }
 
-                    if (DateTimeOffset.UtcNow - _lastMaintenance > TimeSpan.FromMinutes(10))
+                    if (DateTimeOffset.UtcNow - _lastMaintenance > TimeSpan.FromMinutes(2))
                     {
                         _lastMaintenance = DateTimeOffset.UtcNow;
                         await FlushRetryQueueAsync(CurrentConfig, stoppingToken).ConfigureAwait(false);
@@ -460,6 +460,7 @@ public sealed class IssueReporterCoordinator : BackgroundService
             var (_, url) = await _github.CreateIssueAsync(config, target.RepoOwner, target.RepoName, rendered.Title, rendered.Body, rendered.Labels, ct);
             _store.Stats.IssuesCreated++;
             _store.Stats.LastIssueUrl = url;
+            _store.Stats.LastError = null;
             _store.SetCooldown(fp);
             _store.RecordPostRate(rendered.Repo);
             return "created";

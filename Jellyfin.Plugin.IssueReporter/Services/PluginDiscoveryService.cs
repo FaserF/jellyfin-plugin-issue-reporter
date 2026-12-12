@@ -26,6 +26,8 @@ public sealed class PluginDiscoveryService
         ["YouTube"] = "FaserF/youtube-jellyfin",
         ["Jellyfin.Plugin.Emby"] = "FaserF/emby-jellyfin",
         ["Emby"] = "FaserF/emby-jellyfin",
+        ["Emby Federation"] = "FaserF/emby-jellyfin",
+        ["Emby Federation & Bridge"] = "FaserF/emby-jellyfin",
         ["Jellyfin.Plugin.Crunchyroll"] = "FaserF/crunchyroll-jellyfin",
         ["Crunchyroll"] = "FaserF/crunchyroll-jellyfin",
         ["Jellyfin.Plugin.StreamHub"] = "FaserF/jellyfin-streamhub",
@@ -104,6 +106,12 @@ public sealed class PluginDiscoveryService
             var (sysOwner, sysRepo) = ParseGitHubRepo(config.SystemErrorRepo);
             if (!string.IsNullOrWhiteSpace(sysOwner) && !string.IsNullOrWhiteSpace(sysRepo))
             {
+                var sysOv = config.TargetOverrides.Find(o => string.Equals(o.TargetKey, "__system__", StringComparison.OrdinalIgnoreCase));
+                var sysMode = config.DryRun
+                    ? "dry_run"
+                    : (!string.IsNullOrWhiteSpace(sysOv?.Mode)
+                        ? sysOv.Mode
+                        : (string.Equals(config.DefaultMode, "approval", StringComparison.OrdinalIgnoreCase) ? "approval" : "auto"));
                 result.Add(new PluginTarget
                 {
                     TargetKey = "__system__",
@@ -115,8 +123,11 @@ public sealed class PluginDiscoveryService
                     RepoName = sysRepo,
                     RepoUrl = $"https://github.com/{sysOwner}/{sysRepo}",
                     Channel = "stable",
-                    Enabled = true,
-                    MinSeverity = ParseLogLevel(config.SystemErrorMinSeverity),
+                    Enabled = sysOv?.Enabled ?? true,
+                    Mode = sysMode,
+                    MinSeverity = !string.IsNullOrWhiteSpace(sysOv?.MinSeverity)
+                        ? ParseLogLevel(sysOv.MinSeverity)
+                        : ParseLogLevel(config.SystemErrorMinSeverity),
                 });
             }
         }
