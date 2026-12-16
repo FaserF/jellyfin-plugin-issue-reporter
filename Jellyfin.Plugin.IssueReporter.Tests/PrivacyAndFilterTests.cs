@@ -126,8 +126,8 @@ public sealed class PrivacyAndFilterTests
     public void Deduplication_NormalizesPathsAndVolatileTokensForPlugins()
     {
         var target = new PluginTarget { TargetKey = "plugin:test", AssemblyName = "Test.Plugin" };
-        var ev1 = new LogEvent { CategoryName = "Cat", ExceptionType = "IOException", Message = "Failed at 2026-12-16T10:00:00Z on 192.168.1.10 for \"/data/tv/ShowA.mkv\"" };
-        var ev2 = new LogEvent { CategoryName = "Cat", ExceptionType = "IOException", Message = "Failed at 2026-12-16T11:22:33Z on 10.0.0.5 for \"/data/tv/ShowB.mkv\"" };
+        var ev1 = new LogEvent { CategoryName = "Cat", ExceptionType = "IOException", Message = "Failed at 2026-12-16T10:00:00Z on 192.0.2.10 for \"/data/tv/ShowA.mkv\"" };
+        var ev2 = new LogEvent { CategoryName = "Cat", ExceptionType = "IOException", Message = "Failed at 2026-12-16T11:22:33Z on 198.51.100.5 for \"/data/tv/ShowB.mkv\"" };
 
         DeduplicationService.ComputeFingerprint(target, ev1).Should().Be(DeduplicationService.ComputeFingerprint(target, ev2));
     }
