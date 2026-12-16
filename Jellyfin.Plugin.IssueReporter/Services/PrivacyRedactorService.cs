@@ -11,41 +11,30 @@ namespace Jellyfin.Plugin.IssueReporter.Services;
 
 public sealed class PrivacyRedactorService
 {
-    private static readonly string[] SensitiveKeywords =
-    {
-        "token", "secret", "password", "passwd", "pwd", "apikey", "api_key",
-        "key", "cookie", "auth", "credential", "bearer", "webhook", "clientid",
-        "client_id", "private", "pin", "passphrase", "session", "email", "mail",
-    };
+    private static readonly string[] SensitiveKeywords = SharedSpecLoader.RedactorRules.SensitiveKeyKeywords.ToArray();
 
-    private static readonly HashSet<string> SafeStopwords = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "true", "false", "none", "null", "localhost", "127.0.0.1", "0.0.0.0",
-        "jellyfin", "default", "stable", "warning", "error", "critical", "debug",
-        "info", "https", "http", "github.com", "api.github.com", "devices", "device",
-        "problem", "version", "assistant", "running", "causing", "information",
-        "installation", "summary", "severity", "channel", "logger", "automated",
-        "integration", "plugin", "plugins", "admin", "system",
-    };
+    private static readonly HashSet<string> SafeStopwords = new(
+        SharedSpecLoader.RedactorRules.SafeHarvestStopwords,
+        StringComparer.OrdinalIgnoreCase);
 
-    private static readonly (string Name, Regex Pattern, string Replacement)[] Scrubbers =
+    private static readonly (string Name, Regex Pattern, string Replacement)[] Scrubbers = BuildScrubbers();
+
+    private static (string Name, Regex Pattern, string Replacement)[] BuildScrubbers()
     {
-        ("private_key", new Regex(@"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----", RegexOptions.Compiled), "[REDACTED_PRIVATE_KEY]"),
-        ("github_token", new Regex(@"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9_]{20,255}\b|\bgithub_pat_[A-Za-z0-9_]{20,255}\b", RegexOptions.Compiled), "[REDACTED_TOKEN]"),
-        ("jwt", new Regex(@"\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b", RegexOptions.Compiled), "[REDACTED_TOKEN]"),
-        ("known_api_token", new Regex(@"\b(?:sk-[A-Za-z0-9_-]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|\d{8,10}:[A-Za-z0-9_-]{35})\b", RegexOptions.Compiled), "[REDACTED_TOKEN]"),
-        ("auth_header", new Regex(@"((?:Authorization|X-Api-Key|X-Auth-Token|Cookie|Set-Cookie)\s*[:=]\s*(?:Bearer|Basic|Token)?\s*)([^\r\n;""']+)", RegexOptions.IgnoreCase | RegexOptions.Compiled), "$1[REDACTED_TOKEN]"),
-        ("bearer_inline", new Regex(@"(\bBearer\s+)([A-Za-z0-9._~+/=-]{8,})", RegexOptions.IgnoreCase | RegexOptions.Compiled), "$1[REDACTED_TOKEN]"),
-        ("url_credentials", new Regex(@"\b([a-zA-Z][a-zA-Z0-9+.-]*://)([^:@/\s]+):([^@/\s]+)@", RegexOptions.Compiled), "$1[REDACTED_CRED]@"),
-        ("kv_secret", new Regex(@"((?:password|passwd|pwd|secret|token|api[_-]?key|access_token|refresh_token|client_secret|pin|passphrase|session_id|session_token|cookie)\s*[:=]\s*['""]?)([^\s'"",;}\]]+)", RegexOptions.IgnoreCase | RegexOptions.Compiled), "$1[REDACTED_SECRET]"),
-        ("private_domain", new Regex(@"\b[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?(?:\.[a-zA-Z0-9-]+)*\.(?:tailnet\.[a-zA-Z0-9.-]+|ts\.net|local|lan|home\.arpa|internal|fritz\.box)\b", RegexOptions.IgnoreCase | RegexOptions.Compiled), "[REDACTED_HOST]"),
-        ("email", new Regex(@"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b", RegexOptions.Compiled), "[REDACTED_EMAIL]"),
-        ("ipv4", new Regex(@"\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b", RegexOptions.Compiled), "[REDACTED_IP]"),
-        ("mac", new Regex(@"\b(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}\b", RegexOptions.Compiled), "[REDACTED_MAC]"),
-        ("uuid", new Regex(@"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b", RegexOptions.Compiled), "[REDACTED_UUID]"),
-        ("unix_user_path", new Regex(@"(?:/home|/Users)/[^/\s]+", RegexOptions.Compiled), "/home/[REDACTED_USER]"),
-        ("win_user_path", new Regex(@"C:\\Users\\[^\\\s]+", RegexOptions.IgnoreCase | RegexOptions.Compiled), @"C:\Users\[REDACTED_USER]"),
-    };
+        var list = new List<(string, Regex, string)>();
+        foreach (var rule in SharedSpecLoader.RedactorRules.Scrubbers)
+        {
+            if (string.IsNullOrWhiteSpace(rule.Pattern))
+            {
+                continue;
+            }
+
+            var opts = RegexOptions.Compiled | (rule.IgnoreCase ? RegexOptions.IgnoreCase : RegexOptions.None);
+            list.Add((rule.Name, new Regex(rule.Pattern, opts), rule.Replacement));
+        }
+
+        return list.ToArray();
+    }
 
     private static readonly Regex HighEntropyCandidateRegex = new(@"\b[A-Za-z0-9+/=_-]{24,}\b", RegexOptions.Compiled);
     private static readonly Regex FingerprintLineRegex = new(@"<!--\s*jellyfin-issue-reporter:fingerprint=[^\n]*-->", RegexOptions.Compiled);

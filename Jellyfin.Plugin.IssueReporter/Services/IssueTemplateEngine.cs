@@ -12,6 +12,12 @@ namespace Jellyfin.Plugin.IssueReporter.Services;
 
 public sealed class IssueTemplateEngine
 {
+    private static readonly Regex TitleNoisePrefixRegex = new(
+        string.IsNullOrWhiteSpace(SharedSpecLoader.TemplateConventions.TitleNoisePrefixPattern)
+            ? @"^(?:\[(?:CRITICAL|FATAL|CRIT|ERROR|ERR|WARNING|WARN)\]\s*)+"
+            : SharedSpecLoader.TemplateConventions.TitleNoisePrefixPattern,
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
     private readonly GitHubApiClient _github;
 
     public IssueTemplateEngine(GitHubApiClient github)
@@ -32,14 +38,7 @@ public sealed class IssueTemplateEngine
         CancellationToken ct = default)
     {
         var repo = target.FullRepo ?? string.Empty;
-        var summaryLine = sanitizedMessage.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries) is { Length: > 0 } lines
-            ? lines[0].Trim()
-            : ev.CategoryName;
-        var headline = string.IsNullOrEmpty(ev.ExceptionType) ? summaryLine : $"{ev.ExceptionType}: {summaryLine}";
-        if (headline.Length > 86)
-        {
-            headline = headline[..86];
-        }
+        var headline = BuildConciseSummary(sanitizedMessage, ev.ExceptionType, ev.CategoryName);
 
         var title = regressionOf is not null ? $"[Regression #{regressionOf}]: {headline}" : $"[Bug]: {headline}";
         var logBlock = $"[{ev.Severity}] [{ev.CategoryName}] {sanitizedMessage}";
@@ -52,7 +51,9 @@ public sealed class IssueTemplateEngine
             ? await _github.FetchBugTemplatesAsync(config, target.RepoOwner, target.RepoName, ct)
             : new List<(string Name, string Content)>();
 
-        var footer = $"\n\n---\n*Reported automatically by [jellyfin-plugin-issue-reporter](https://github.com/FaserF/jellyfin-plugin-issue-reporter). All credentials, tokens, hosts, and personal identifiers were redacted prior to submission.*\n<!-- {DeduplicationService.FingerprintPrefix}{fingerprint} version={target.Version} target={target.TargetKey} -->";
+        var summaryLine = headline;
+        var disclosure = SharedSpecLoader.TemplateConventions.RedactionDisclosure;
+        var footer = $"\n\n---\n*Reported automatically by [jellyfin-plugin-issue-reporter](https://github.com/FaserF/jellyfin-plugin-issue-reporter). {disclosure}*\n<!-- {DeduplicationService.FingerprintPrefix}{fingerprint} version={target.Version} target={target.TargetKey} -->";
 
         if (templates.Count > 0 && templates[0].Name.EndsWith(".yml", StringComparison.OrdinalIgnoreCase))
         {
@@ -157,5 +158,43 @@ public sealed class IssueTemplateEngine
         return sb.Length > 0
             ? sb.ToString().TrimEnd()
             : $"### Describe the bug\n\n{summaryLine}\n\n```txt\n{logBlock}\n```";
+    }
+
+    private static string BuildConciseSummary(string message, string excType, string fallbackCategory)
+    {
+        var firstLine = message
+            .Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+            is { Length: > 0 } lines
+            ? lines[0].Trim()
+            : fallbackCategory;
+
+        firstLine = Regex.Replace(firstLine, @"\s+", " ").Trim('"', '\'', ' ');
+        var cleaned = TitleNoisePrefixRegex.Replace(firstLine, string.Empty).Trim('"', '\'', ' ');
+        if (string.IsNullOrWhiteSpace(cleaned))
+        {
+            cleaned = firstLine;
+        }
+
+        var headline = !string.IsNullOrWhiteSpace(excType) && !cleaned.Contains(excType, StringComparison.OrdinalIgnoreCase)
+            ? $"{excType}: {cleaned}"
+            : cleaned;
+
+        var maxLen = SharedSpecLoader.TemplateConventions.MaxHeadlineLength > 0
+            ? SharedSpecLoader.TemplateConventions.MaxHeadlineLength
+            : 86;
+
+        if (headline.Length <= maxLen)
+        {
+            return headline;
+        }
+
+        var cut = headline[..(maxLen - 3)];
+        var lastSpace = cut.LastIndexOf(' ');
+        if (lastSpace > maxLen / 2)
+        {
+            cut = cut[..lastSpace];
+        }
+
+        return cut.TrimEnd(',', ':', '-', ' ') + "...";
     }
 }

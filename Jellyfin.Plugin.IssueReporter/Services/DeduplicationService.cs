@@ -16,10 +16,10 @@ public sealed class DeduplicationService
     public const string FingerprintPrefix = "jellyfin-issue-reporter:fingerprint=";
 
     private static readonly Regex VersionRegex = new(@"\bv?(\d+\.\d+(?:\.\d+)?(?:\.\d+)?)\b", RegexOptions.Compiled);
-    private static readonly Regex HexRegex = new(@"\b0x[0-9a-fA-F]+\b", RegexOptions.Compiled);
-    private static readonly Regex NumRegex = new(@"\b\d{4,}\b", RegexOptions.Compiled);
     private static readonly Regex QuotedPathRegex = new(@"""(?:[^""\\]|\\.)*""", RegexOptions.Compiled);
     private static readonly Regex UnixPathRegex = new(@"(?:/[\w.\-() ]+){2,}", RegexOptions.Compiled);
+    private static readonly List<(Regex Pattern, string Replacement)> VolatilePatterns = BuildVolatilePatterns();
+    private static readonly HashSet<string> SimilarityStopwords = new(SharedSpecLoader.DedupSpec.SimilarityStopwords, StringComparer.OrdinalIgnoreCase);
 
     private readonly GitHubApiClient _github;
 
@@ -31,14 +31,13 @@ public sealed class DeduplicationService
     public static string ComputeFingerprint(PluginTarget target, LogEvent ev)
     {
         var norm = ev.Message.Trim();
-        if (string.Equals(target.TargetKey, "__system__", StringComparison.OrdinalIgnoreCase))
+        norm = QuotedPathRegex.Replace(norm, "\"<PATH>\"");
+        norm = UnixPathRegex.Replace(norm, "<PATH>");
+        foreach (var (pat, repl) in VolatilePatterns)
         {
-            norm = QuotedPathRegex.Replace(norm, "\"<PATH>\"");
-            norm = UnixPathRegex.Replace(norm, "<PATH>");
+            norm = pat.Replace(norm, repl);
         }
 
-        norm = HexRegex.Replace(norm, "<HEX>");
-        norm = NumRegex.Replace(norm, "<NUM>");
         norm = Regex.Replace(norm, @"\s+", " ").ToLowerInvariant();
         if (norm.Length > 220)
         {
@@ -48,6 +47,23 @@ public sealed class DeduplicationService
         var raw = $"{target.AssemblyName.ToLowerInvariant()}|{ev.ExceptionType.ToLowerInvariant()}|{ev.CategoryName.ToLowerInvariant()}|{norm}";
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes(raw));
         return Convert.ToHexString(hash)[..16].ToLowerInvariant();
+    }
+
+    private static List<(Regex Pattern, string Replacement)> BuildVolatilePatterns()
+    {
+        var list = new List<(Regex, string)>();
+        foreach (var rule in SharedSpecLoader.DedupSpec.VolatilePatterns)
+        {
+            if (string.IsNullOrWhiteSpace(rule.Pattern))
+            {
+                continue;
+            }
+
+            var opts = RegexOptions.Compiled | (rule.IgnoreCase ? RegexOptions.IgnoreCase : RegexOptions.None);
+            list.Add((new Regex(rule.Pattern, opts), rule.Replacement));
+        }
+
+        return list;
     }
 
     public static Version? ParseComparableVersion(string? raw)
@@ -213,6 +229,7 @@ public sealed class DeduplicationService
     {
         return Regex.Matches(text.ToLowerInvariant(), @"[a-z0-9_]{3,}")
             .Select(m => m.Value)
+            .Where(t => !SimilarityStopwords.Contains(t))
             .ToHashSet();
     }
 }

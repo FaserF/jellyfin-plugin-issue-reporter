@@ -82,4 +82,53 @@ public sealed class PrivacyAndFilterTests
         var genuine = filter.ShouldIgnore(new LogEvent { ExceptionType = "NullReferenceException", Message = "Object reference not set" }, cfg);
         genuine.Ignore.Should().BeFalse();
     }
+
+    [Fact]
+    public void SharedSpecLoader_LoadsEmbeddedSpecs()
+    {
+        SharedSpecLoader.RedactorRules.SensitiveKeyKeywords.Should().NotBeEmpty();
+        SharedSpecLoader.RedactorRules.Scrubbers.Should().NotBeEmpty();
+        SharedSpecLoader.ErrorFilters.Network.Should().NotBeEmpty();
+        SharedSpecLoader.DedupSpec.VolatilePatterns.Should().NotBeEmpty();
+        SharedSpecLoader.TemplateConventions.MaxHeadlineLength.Should().BeGreaterThan(0);
+    }
+
+    [Fact]
+    public void ErrorFilter_FiltersExternalMetadataNotFoundAndStrmProbeByDefault()
+    {
+        var cfg = new PluginConfiguration();
+        var filter = new ErrorFilterService();
+        filter.UpdateConfig(cfg);
+
+        var tvdb = filter.ShouldIgnore(new LogEvent
+        {
+            CategoryName = "Jellyfin.Plugin.Tvdb.Providers.TvdbEpisodeImageProvider",
+            Message = "Episode 0x82 not found for series 371572:\"House of the Dragon\"",
+        }, cfg);
+        tvdb.Ignore.Should().BeTrue();
+        tvdb.Reason.Should().Be("external_metadata_not_found");
+
+        var strm = filter.ShouldIgnore(new LogEvent
+        {
+            ExceptionType = "MediaBrowser.Common.FfmpegException",
+            Message = "Error in \"Probe Provider\" for \"/data/animekai/movies/movie.strm\"",
+        }, cfg);
+        strm.Ignore.Should().BeTrue();
+        strm.Reason.Should().Be("strm_probe_error");
+
+        cfg.IgnoreExternalMetadataNotFound = false;
+        cfg.IgnoreStrmProbeErrors = false;
+        filter.ShouldIgnore(new LogEvent { CategoryName = "TheTVDB", Message = "Series not found" }, cfg).Ignore.Should().BeFalse();
+        filter.ShouldIgnore(new LogEvent { Message = "Error in \"Probe Provider\" for \"/data/tv/ep.strm\"" }, cfg).Ignore.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Deduplication_NormalizesPathsAndVolatileTokensForPlugins()
+    {
+        var target = new PluginTarget { TargetKey = "plugin:test", AssemblyName = "Test.Plugin" };
+        var ev1 = new LogEvent { CategoryName = "Cat", ExceptionType = "IOException", Message = "Failed at 2026-12-16T10:00:00Z on 192.168.1.10 for \"/data/tv/ShowA.mkv\"" };
+        var ev2 = new LogEvent { CategoryName = "Cat", ExceptionType = "IOException", Message = "Failed at 2026-12-16T11:22:33Z on 10.0.0.5 for \"/data/tv/ShowB.mkv\"" };
+
+        DeduplicationService.ComputeFingerprint(target, ev1).Should().Be(DeduplicationService.ComputeFingerprint(target, ev2));
+    }
 }

@@ -8,20 +8,17 @@ namespace Jellyfin.Plugin.IssueReporter.Services;
 
 public sealed class ErrorFilterService
 {
-    private static readonly Regex NetworkRegex = new(
-        @"\b(TimeoutException|TaskCanceledException|HttpRequestException|SocketException|NameResolutionFailure|Connection refused|Connection reset|Network is unreachable|No route to host|502 Bad Gateway|503 Service Unavailable|504 Gateway Timeout)\b",
+    private static readonly List<Regex> NetworkRegexes = SharedSpecLoader.CompilePatterns(SharedSpecLoader.ErrorFilters.Network);
+    private static readonly List<Regex> AuthRegexes = SharedSpecLoader.CompilePatterns(SharedSpecLoader.ErrorFilters.Auth);
+    private static readonly List<Regex> RateLimitRegexes = SharedSpecLoader.CompilePatterns(SharedSpecLoader.ErrorFilters.RateLimit);
+    private static readonly List<Regex> LifecycleRegexes = SharedSpecLoader.CompilePatterns(SharedSpecLoader.ErrorFilters.Lifecycle);
+
+    private static readonly Regex ExternalMetadataNotFoundRegex = new(
+        @"(?:Tvdb\w*Provider|TheTVDB|TheMovieDb|Omdb).*(?:not found|404|""status""\s*:\s*""failure""|SeriesException|EpisodesException)|(?:Series|Episode)\s+[^\r\n]*not found for series",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
-    private static readonly Regex AuthRegex = new(
-        @"\b(401 Unauthorized|403 Forbidden|Invalid credentials|Authentication failed|Invalid API key|Token expired|Access denied)\b",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
-
-    private static readonly Regex RateLimitRegex = new(
-        @"\b(429 Too Many Requests|Rate limit exceeded|Retry-After|quota exceeded|secondary rate limit)\b",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
-
-    private static readonly Regex LifecycleRegex = new(
-        @"\b(OperationCanceledException|ApplicationStopping|host is shutting down|server is stopping|The operation was canceled)\b",
+    private static readonly Regex StrmProbeErrorRegex = new(
+        @"Error in [""']?Probe Provider[""']? for [""']?[^\r\n""']+\.strm[""']?|(?:FileNotFoundException|FfmpegException).*\.strm\b",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private List<Regex> _customRegexes = new();
@@ -54,24 +51,34 @@ public sealed class ErrorFilterService
     {
         var blob = $"{ev.ExceptionType} {ev.Message} {ev.ExceptionText}";
 
-        if (config.IgnoreNetworkErrors && NetworkRegex.IsMatch(blob))
+        if (config.IgnoreNetworkErrors && NetworkRegexes.Exists(rx => rx.IsMatch(blob)))
         {
             return (true, "network_error");
         }
 
-        if (config.IgnoreAuthErrors && AuthRegex.IsMatch(blob))
+        if (config.IgnoreAuthErrors && AuthRegexes.Exists(rx => rx.IsMatch(blob)))
         {
             return (true, "auth_error");
         }
 
-        if (config.IgnoreRateLimitErrors && RateLimitRegex.IsMatch(blob))
+        if (config.IgnoreRateLimitErrors && RateLimitRegexes.Exists(rx => rx.IsMatch(blob)))
         {
             return (true, "rate_limit_error");
         }
 
-        if (config.IgnoreLifecycleErrors && LifecycleRegex.IsMatch(blob))
+        if (config.IgnoreLifecycleErrors && LifecycleRegexes.Exists(rx => rx.IsMatch(blob)))
         {
             return (true, "lifecycle_cancellation");
+        }
+
+        if (config.IgnoreExternalMetadataNotFound && ExternalMetadataNotFoundRegex.IsMatch(blob))
+        {
+            return (true, "external_metadata_not_found");
+        }
+
+        if (config.IgnoreStrmProbeErrors && StrmProbeErrorRegex.IsMatch(blob))
+        {
+            return (true, "strm_probe_error");
         }
 
         foreach (var rx in _customRegexes)

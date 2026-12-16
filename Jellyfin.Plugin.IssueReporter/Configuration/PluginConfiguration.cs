@@ -75,7 +75,7 @@ public sealed class PluginConfiguration : BasePluginConfiguration
 
     public bool CommentOnNewerVersion { get; set; } = true;
 
-    public double FuzzySimilarityThreshold { get; set; } = 0.65;
+    public double FuzzySimilarityThreshold { get; set; } = 0.72;
 
     // Local / transient error filters
     public bool IgnoreNetworkErrors { get; set; } = true;
@@ -85,6 +85,10 @@ public sealed class PluginConfiguration : BasePluginConfiguration
     public bool IgnoreRateLimitErrors { get; set; } = true;
 
     public bool IgnoreLifecycleErrors { get; set; } = true;
+
+    public bool IgnoreExternalMetadataNotFound { get; set; } = true;
+
+    public bool IgnoreStrmProbeErrors { get; set; } = true;
 
     public string CustomIgnorePatterns { get; set; } = string.Empty;
 
