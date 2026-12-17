@@ -64,7 +64,7 @@ Distributed under the [MIT License](LICENSE).
 
 ```bash
 git clone https://github.com/FaserF/jellyfin-plugin-issue-reporter.git
-cd jellyfin-plugin-issue-reporter
+cd repo
 ```
 <!-- readme:install-end -->
 
