@@ -1,4 +1,10 @@
 <!-- readme:header-start -->
+<!-- ha-marketplace:exclude-start -->
+<p align="center">
+  <img src="https://capsule-render.vercel.app/api?type=waving&color=aa5cc3&height=200&section=header&text=jellyfin-plugin-issue-reporter&fontSize=44&fontColor=ffffff&fontAlignY=40&desc=Resource-efficient%20Jellyfin%20plugin%20that%20monitors%20plugin%20logs%2C%20masks%20sensitive%20data%20acro...&descAlignY=68&descSize=18" alt="jellyfin-plugin-issue-reporter Banner" width="100%">
+</p>
+<!-- ha-marketplace:exclude-end -->
+
 # jellyfin-plugin-issue-reporter
 
 <!-- ha-marketplace:exclude-start -->
@@ -6,15 +12,26 @@
 [![GitHub Release](https://img.shields.io/github/v/release/FaserF/jellyfin-plugin-issue-reporter?style=flat-square)](https://github.com/FaserF/jellyfin-plugin-issue-reporter/releases)
 [![License](https://img.shields.io/github/license/FaserF/jellyfin-plugin-issue-reporter.svg?style=flat-square)](LICENSE)
 [![Hermes Agent](https://img.shields.io/badge/managed_by-Hermes_Fleet_AI-blue.svg)](https://github.com/apps/faserf-hermes-agent)
+[![Documentation](https://img.shields.io/badge/docs-Astro_Starlight-blue.svg?style=flat-square)](https://faserf.github.io/jellyfin-plugin-issue-reporter/)
 <!-- ha-marketplace:exclude-end -->
+
+Resource-efficient Jellyfin plugin that monitors plugin logs, masks sensitive data across 4 layers, deduplicates GitHub issues, and auto-fills issue templates.
 
 ## 🧭 Quick Links
 
 | | | | |
 | :--- | :--- | :--- | :--- |
-| [📖 Repository](https://github.com/FaserF/jellyfin-plugin-issue-reporter) | [✨ Features](#-features) | [📦 Installation](#-installation) | [🐛 Issues](https://github.com/FaserF/jellyfin-plugin-issue-reporter/issues) |
+| [📖 Docs](https://faserf.github.io/jellyfin-plugin-issue-reporter/) | [✨ Features](#-features) | [📦 Installation](#-installation) | [🐛 Issues](https://github.com/FaserF/jellyfin-plugin-issue-reporter/issues) |
 | [🛡️ Security](SECURITY.md) | [🤝 Contributing](#-contributing) | [❤️ Support](#-support-this-project) | [📄 License](#-license) |
 <!-- readme:header-end -->
+
+<!-- readme:docs-start -->
+## 📖 Documentation & Guides
+
+> Browse the interactive documentation UI at **[https://faserf.github.io/jellyfin-plugin-issue-reporter/](https://faserf.github.io/jellyfin-plugin-issue-reporter/)** — featuring full-text search, dark/light mode, configuration guides, and FAQ.
+
+[🛡️ Security](https://faserf.github.io/jellyfin-plugin-issue-reporter/security/)
+<!-- readme:docs-end -->
 
 <!-- readme:custom-start -->
 A **resource-efficient Jellyfin plugin** that monitors installed plugin logs via an O(1) `ILoggerProvider` + bounded async `Channel<LogEvent>`, filters out local/transient errors, masks secrets & PII across 4 security layers, deduplicates GitHub issues with ETag caching & version intelligence, and auto-fills target repositories' `.github/ISSUE_TEMPLATE` forms.
@@ -62,10 +79,9 @@ Distributed under the [MIT License](LICENSE).
 <!-- readme:install-start -->
 ## 📦 Installation
 
-```bash
-git clone https://github.com/FaserF/jellyfin-plugin-issue-reporter.git
-cd repo
-```
+1. Open your **Jellyfin Dashboard → Plugins → Repositories**.
+2. Add the plugin repository or download the latest release from [GitHub Releases](https://github.com/FaserF/jellyfin-plugin-issue-reporter/releases).
+3. Install the plugin from the catalog and restart Jellyfin.
 <!-- readme:install-end -->
 
 <!-- readme:support-start -->
@@ -79,6 +95,8 @@ cd repo
 [![PayPal](https://img.shields.io/badge/Donate%20via-PayPal-%2300457C?style=for-the-badge&logo=paypal&logoColor=white)](https://paypal.me/FaserF)
 
 </div>
+
+More sponsorship options: [https://fabiseitz.de/sponsor.html](https://fabiseitz.de/sponsor.html)
 <!-- readme:support-end -->
 
 <!-- readme:footer-start -->
