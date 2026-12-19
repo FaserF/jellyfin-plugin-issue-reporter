@@ -63,17 +63,6 @@ A **resource-efficient Jellyfin plugin** that monitors installed plugin logs via
   - Persistent `state.json` retry outbox (`QueuedSubmission`) with exponential backoff (`2m -> 10m -> 30m -> 2h -> 6h`) on network or rate-limit errors.
 
 ---
-
-## Installation
-
-1. In Jellyfin Dashboard -> **Plugins** -> **Repositories** -> **Add**, add:
-   `https://raw.githubusercontent.com/FaserF/jellyfin-plugin-issue-reporter/main/manifest.json`
-2. Install **Issue Reporter** from the Catalog and restart Jellyfin.
-3. Open **Dashboard -> Plugins -> Issue Reporter** to configure authentication (GitHub App PEM, OAuth Device Flow, or PAT) and owner filtering.
-
-## License
-
-Distributed under the [MIT License](LICENSE).
 <!-- readme:custom-end -->
 
 <!-- readme:install-start -->
