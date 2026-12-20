@@ -50,6 +50,7 @@
   <ItemGroup>
     <None Remove="Configuration\configPage.html" />
     <EmbeddedResource Include="Configuration\configPage.html" />
+    <EmbeddedResource Include="Configuration\ui\*" />
     <EmbeddedResource Include="SharedSpecs\*.json" />
   </ItemGroup>
 

@@ -1,4 +1,6 @@
 type: jellyfin-plugin
+eco: jellyfin
+branch: main
 site:
   title: jellyfin-plugin-issue-reporter
 features:
