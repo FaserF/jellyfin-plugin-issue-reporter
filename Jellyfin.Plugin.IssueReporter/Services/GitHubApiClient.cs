@@ -366,7 +366,7 @@ public sealed class GitHubApiClient
                 var html = doc.RootElement.TryGetProperty("html_url", out var h) ? (h.GetString() ?? string.Empty) : string.Empty;
                 return (num, html);
             }
-            catch (HttpRequestException ex) when (attempt == 0)
+            catch (HttpRequestException) when (attempt == 0)
             {
                 await Task.Delay(TimeSpan.FromMilliseconds(1500), ct);
             }
@@ -377,7 +377,7 @@ public sealed class GitHubApiClient
                 var msg = string.IsNullOrWhiteSpace(detail) ? ex.Message : $"{ex.Message} ({detail})";
                 throw new GitHubNetworkException($"Network error posting to GitHub: {msg}");
             }
-            catch (TaskCanceledException ex) when (!ct.IsCancellationRequested && attempt == 0)
+            catch (TaskCanceledException) when (!ct.IsCancellationRequested && attempt == 0)
             {
                 await Task.Delay(TimeSpan.FromMilliseconds(1500), ct);
             }
