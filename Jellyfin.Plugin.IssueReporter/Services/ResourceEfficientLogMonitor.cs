@@ -23,7 +23,8 @@ public sealed class ResourceEfficientLogMonitor : ILoggerProvider
 
     private static readonly Regex JellyfinLogLineRegex = new(
         @"^\[(?<ts>[^\]]+)\]\s+\[(?<lvl>WRN|ERR|FTL|INF|DBG|VRB)\]\s+\[\d+\]\s+(?<cat>[^:\s]+):\s*(?<msg>.*)$",
-        RegexOptions.Compiled);
+        RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
 
     private sealed record SystemRoute(string TargetKey, LogLevel MinLevel, bool IncludeCore, bool IncludeUnmapped);
 
