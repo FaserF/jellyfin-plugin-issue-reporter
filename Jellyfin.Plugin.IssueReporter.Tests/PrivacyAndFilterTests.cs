@@ -123,6 +123,32 @@ public sealed class PrivacyAndFilterTests
     }
 
     [Fact]
+    public void ErrorFilter_FiltersHttpClientTimeoutAndLocalMediaNoiseByDefault()
+    {
+        var cfg = new PluginConfiguration();
+        var filter = new ErrorFilterService();
+        filter.UpdateConfig(cfg);
+
+        filter.ShouldIgnore(new LogEvent { Message = "Error processing request: \"The request was canceled due to the configured HttpClient.Timeout of 100 seconds elapsing.\"" }, cfg)
+            .Should().Be((true, "network_error"));
+
+        filter.ShouldIgnore(new LogEvent { Message = "Error processing request: \"Could not find file '/data/tv/Show (2026)/backdrop.jpg'\"" }, cfg)
+            .Should().Be((true, "local_media_noise"));
+
+        filter.ShouldIgnore(new LogEvent { ExceptionType = "MediaBrowser.Common.FfmpegException", Message = "ffprobe failed - streams and format are both null." }, cfg)
+            .Should().Be((true, "local_media_noise"));
+
+        filter.ShouldIgnore(new LogEvent { ExceptionType = "MediaBrowser.Common.FfmpegException", Message = "Error extracting chapter images for \"/data/tv/ep.mkv\"" }, cfg)
+            .Should().Be((true, "local_media_noise"));
+
+        filter.ShouldIgnore(new LogEvent { ExceptionType = "System.Xml.XmlException", Message = "Error reading existing nfo" }, cfg)
+            .Should().Be((true, "local_media_noise"));
+
+        cfg.IgnoreLocalMediaNoise = false;
+        filter.ShouldIgnore(new LogEvent { ExceptionType = "System.Xml.XmlException", Message = "Error reading existing nfo" }, cfg).Ignore.Should().BeFalse();
+    }
+
+    [Fact]
     public void Deduplication_NormalizesPathsAndVolatileTokensForPlugins()
     {
         var target = new PluginTarget { TargetKey = "plugin:test", AssemblyName = "Test.Plugin" };

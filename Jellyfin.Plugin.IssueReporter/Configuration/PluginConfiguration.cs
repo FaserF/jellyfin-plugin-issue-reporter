@@ -90,6 +90,8 @@ public sealed class PluginConfiguration : BasePluginConfiguration
 
     public bool IgnoreStrmProbeErrors { get; set; } = true;
 
+    public bool IgnoreLocalMediaNoise { get; set; } = true;
+
     public string CustomIgnorePatterns { get; set; } = string.Empty;
 
     // 4-Layer Privacy & Redaction
