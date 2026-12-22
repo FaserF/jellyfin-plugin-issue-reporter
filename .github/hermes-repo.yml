@@ -1,0 +1,8 @@
+line_limit:
+  exclude:
+  - path: Jellyfin.Plugin.IssueReporter/Configuration/ui/ui-core.js
+    reason: legacy pre-v8 file pending modular split
+  - path: Jellyfin.Plugin.IssueReporter/Services/IssueReporterCoordinator.cs
+    reason: legacy pre-v8 file pending modular split
+  - path: Jellyfin.Plugin.IssueReporter/Services/GitHubApiClient.cs
+    reason: legacy pre-v8 file pending modular split
