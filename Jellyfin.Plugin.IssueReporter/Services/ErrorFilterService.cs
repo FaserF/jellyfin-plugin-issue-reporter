@@ -21,6 +21,10 @@ public sealed class ErrorFilterService
         @"Error in [""']?Probe Provider[""']? for [""']?[^\r\n""']+\.strm[""']?|(?:FileNotFoundException|FfmpegException).*\.strm\b",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
+    private static readonly Regex LocalMediaNoiseRegex = new(
+        @"Could not find file ['""]?[^\r\n'""]+[\\/](?:backdrop|folder|poster|fanart|logo|banner|thumb|landscape|clearart|clearlogo|disc)(?:-\d+)?\.(?:jpg|jpeg|png|webp)|ffprobe failed\s*-\s*streams and format are both null|Error extracting chapter images|Error reading existing nfo",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
     private List<Regex> _customRegexes = new();
 
     public void UpdateConfig(PluginConfiguration config)
@@ -79,6 +83,11 @@ public sealed class ErrorFilterService
         if (config.IgnoreStrmProbeErrors && StrmProbeErrorRegex.IsMatch(blob))
         {
             return (true, "strm_probe_error");
+        }
+
+        if (config.IgnoreLocalMediaNoise && LocalMediaNoiseRegex.IsMatch(blob))
+        {
+            return (true, "local_media_noise");
         }
 
         foreach (var rx in _customRegexes)
