@@ -36,6 +36,29 @@ public sealed class PrivacyRedactorService
         return list.ToArray();
     }
 
+    private static readonly Regex ShortWordRegex = new(@"^[A-Za-z0-9_]+$", RegexOptions.Compiled);
+    private static readonly Regex VersionStringRegex = new(@"(?i)\b(?:version|targetabi|v)[\s:=*`""']{0,8}\d+\.\d+\.\d+\.\d+\b", RegexOptions.Compiled);
+    private static readonly Regex LoopbackRegex = new(@"\b(?:0\.0\.0\.0|127\.0\.0\.1)\b", RegexOptions.Compiled);
+
+    private static bool IsSafeHarvestLiteral(string value)
+    {
+        if (SafeStopwords.Contains(value))
+        {
+            return false;
+        }
+
+        var isPlainLower = value.All(ch => ch is >= 'a' and <= 'z');
+        return value.Length >= (isPlainLower ? 6 : 4);
+    }
+
+    private static string BuildHarvestPattern(string lit)
+    {
+        var escaped = Regex.Escape(lit);
+        return lit.Length < 12 && ShortWordRegex.IsMatch(lit)
+            ? $@"(?<![A-Za-z0-9_]){escaped}(?![A-Za-z0-9_])"
+            : escaped;
+    }
+
     private static readonly Regex HighEntropyCandidateRegex = new(@"\b[A-Za-z0-9+/=_-]{24,}\b", RegexOptions.Compiled);
     private static readonly Regex FingerprintLineRegex = new(@"<!--\s*jellyfin-issue-reporter:fingerprint=[^\n]*-->", RegexOptions.Compiled);
 
@@ -125,9 +148,10 @@ public sealed class PrivacyRedactorService
         {
             foreach (var s in secrets)
             {
-                if (!string.IsNullOrWhiteSpace(s) && s.Length >= 6 && !SafeStopwords.Contains(s))
+                var trimmed = s?.Trim() ?? string.Empty;
+                if (trimmed.Length > 0 && IsSafeHarvestLiteral(trimmed))
                 {
-                    _harvestedLiterals.Add(s.Trim());
+                    _harvestedLiterals.Add(trimmed);
                 }
             }
 
@@ -250,7 +274,17 @@ public sealed class PrivacyRedactorService
             strictEntropy = _strictEntropy;
         }
 
-        if (harvested.Any(lit => !string.IsNullOrEmpty(lit) && withoutMarker.Contains(lit, StringComparison.Ordinal)))
+        if (harvested.Any(lit =>
+            {
+                if (string.IsNullOrEmpty(lit))
+                {
+                    return false;
+                }
+
+                return lit.Length < 12 && ShortWordRegex.IsMatch(lit)
+                    ? Regex.IsMatch(withoutMarker, BuildHarvestPattern(lit))
+                    : withoutMarker.Contains(lit, StringComparison.Ordinal);
+            }))
         {
             reasons.Add("harvested_secret_survived");
         }
@@ -260,11 +294,12 @@ public sealed class PrivacyRedactorService
             reasons.Add("custom_redaction_survived");
         }
 
+        var ipv4CheckText = LoopbackRegex.Replace(VersionStringRegex.Replace(withoutMarker, string.Empty), string.Empty);
         foreach (var (name, pattern, _) in Scrubbers)
         {
-            if (name is "uuid" or "unix_user_path" or "win_user_path" or "ipv4" or "mac")
+            if (name is "uuid" or "unix_user_path" or "win_user_path" or "ipv4" or "mac" or "media_path" or "docker_internal_host" or "url_query_pii")
             {
-                if (name == "ipv4" && pattern.IsMatch(withoutMarker))
+                if (name == "ipv4" && pattern.IsMatch(ipv4CheckText))
                 {
                     reasons.Add("pattern_survived:ipv4");
                 }
@@ -307,7 +342,7 @@ public sealed class PrivacyRedactorService
             return;
         }
 
-        var ordered = _harvestedLiterals.OrderByDescending(s => s.Length).Select(Regex.Escape);
+        var ordered = _harvestedLiterals.OrderByDescending(s => s.Length).Select(BuildHarvestPattern);
         _harvestedRegex = new Regex(string.Join("|", ordered), RegexOptions.Compiled);
     }
 
@@ -335,7 +370,7 @@ public sealed class PrivacyRedactorService
                 }
 
                 var val = el.Value.Trim();
-                if (val.Length >= 6 && !SafeStopwords.Contains(val) && !Regex.IsMatch(val, @"^\d{1,5}$"))
+                if (val.Length > 0 && IsSafeHarvestLiteral(val) && !Regex.IsMatch(val, @"^\d{1,5}$"))
                 {
                     found.Add(val);
                 }

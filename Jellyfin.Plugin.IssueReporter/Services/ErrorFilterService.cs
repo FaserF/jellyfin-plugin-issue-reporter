@@ -14,7 +14,7 @@ public sealed class ErrorFilterService
     private static readonly List<Regex> LifecycleRegexes = SharedSpecLoader.CompilePatterns(SharedSpecLoader.ErrorFilters.Lifecycle);
 
     private static readonly Regex ExternalMetadataNotFoundRegex = new(
-        @"(?:Tvdb\w*Provider|TheTVDB|TheMovieDb|Omdb).*(?:not found|404|""status""\s*:\s*""failure""|SeriesException|EpisodesException)|(?:Series|Episode)\s+[^\r\n]*not found for series",
+        @"(?:Tvdb\w*Provider|TheTVDB|TheMovieDb|Omdb).*(?:not found|404|""status""\s*:\s*""failure""|SeriesException|EpisodesException)|(?:Series|Episode)\s+[^\r\n]*not found for series|Error in [""']?(?:TheTVDB|The Open Movie Database|MusicBrainz|TheMovieDb)[""']? for |Failed to retrieve episode(?: images)? for series|TheIntroDB API error response",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private static readonly Regex StrmProbeErrorRegex = new(
@@ -22,7 +22,11 @@ public sealed class ErrorFilterService
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private static readonly Regex LocalMediaNoiseRegex = new(
-        @"Could not find file ['""]?[^\r\n'""]+[\\/](?:backdrop|folder|poster|fanart|logo|banner|thumb|landscape|clearart|clearlogo|disc)(?:-\d+)?\.(?:jpg|jpeg|png|webp)|ffprobe failed\s*-\s*streams and format are both null|Error extracting chapter images|Error reading existing nfo",
+        @"Could not find (?:file|a part of the path) ['""]?[^\r\n'""]+[\\/](?:backdrop|folder|poster|fanart|logo|banner|thumb|landscape|clearart|clearlogo|disc)(?:-\d+)?\.(?:jpg|jpeg|png|webp)|Could not find (?:file|a part of the path) ['""]?/data/|DirectoryNotFoundException.*/data/|Library folder [""'][^""']+[""'] is inaccessible or empty|MediaBrowser\.Common\.FfmpegException|Error in [""']?Probe Provider[""']? for (?![^\r\n]*\.strm\b)|ffprobe failed\s*-\s*streams and format are both null|Error extracting chapter images|Error reading existing nfo",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    private static readonly Regex TransientDatabaseNoiseRegex = new(
+        @"An error occurred using the connection to database|DbUpdateConcurrencyException|Npgsql\.NpgsqlException.*(?:Failed to connect|Timeout|reading from stream)",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private List<Regex> _customRegexes = new();
@@ -73,6 +77,11 @@ public sealed class ErrorFilterService
         if (config.IgnoreLifecycleErrors && LifecycleRegexes.Exists(rx => rx.IsMatch(blob)))
         {
             return (true, "lifecycle_cancellation");
+        }
+
+        if (config.IgnoreNetworkErrors && TransientDatabaseNoiseRegex.IsMatch(blob))
+        {
+            return (true, "transient_database_error");
         }
 
         if (config.IgnoreExternalMetadataNotFound && ExternalMetadataNotFoundRegex.IsMatch(blob))

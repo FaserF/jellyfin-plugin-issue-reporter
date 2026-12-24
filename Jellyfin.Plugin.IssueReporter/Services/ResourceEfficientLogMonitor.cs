@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Channels;
@@ -116,6 +117,30 @@ public sealed class ResourceEfficientLogMonitor : ILoggerProvider
         return false;
     }
 
+    private string ResolvePluginFromException(string targetKey, string exceptionType, string exceptionText, string message, LogLevel level)
+    {
+        if (!string.Equals(targetKey, "__system__", StringComparison.OrdinalIgnoreCase))
+        {
+            return targetKey;
+        }
+
+        var blob = $"{exceptionType}\n{message}\n{exceptionText}";
+        foreach (var kvp in _assemblyRoutes.OrderByDescending(k => k.Key.Length))
+        {
+            if (!kvp.Key.Contains('.', StringComparison.Ordinal) || level < kvp.Value.MinLevel)
+            {
+                continue;
+            }
+
+            if (blob.Contains(kvp.Key, StringComparison.OrdinalIgnoreCase))
+            {
+                return kvp.Value.TargetKey;
+            }
+        }
+
+        return targetKey;
+    }
+
     internal void Enqueue(string targetKey, string categoryName, LogLevel level, string message, Exception? exception)
     {
         // Loop-breaker for self-monitoring: never re-report Leak Guard or internal pipeline notices
@@ -127,6 +152,10 @@ public sealed class ResourceEfficientLogMonitor : ILoggerProvider
             return;
         }
 
+        var excText = exception?.ToString() is { Length: > 4000 } s ? s[..4000] : (exception?.ToString() ?? string.Empty);
+        var excType = exception?.GetType().Name ?? string.Empty;
+        targetKey = ResolvePluginFromException(targetKey, excType, excText, message, level);
+
         var ev = new LogEvent
         {
             TargetKey = targetKey,
@@ -134,8 +163,8 @@ public sealed class ResourceEfficientLogMonitor : ILoggerProvider
             Level = level,
             Severity = level >= LogLevel.Critical ? "CRITICAL" : level >= LogLevel.Error ? "ERROR" : "WARNING",
             Message = message.Length > 2000 ? message[..2000] : message,
-            ExceptionText = exception?.ToString() is { Length: > 4000 } s ? s[..4000] : (exception?.ToString() ?? string.Empty),
-            ExceptionType = exception?.GetType().Name ?? string.Empty,
+            ExceptionText = excText,
+            ExceptionType = excType,
             TimestampUtc = DateTimeOffset.UtcNow.ToString("O"),
         };
 
@@ -212,6 +241,8 @@ public sealed class ResourceEfficientLogMonitor : ILoggerProvider
         {
             return;
         }
+
+        targetKey = ResolvePluginFromException(targetKey, exceptionType, exceptionText, message, level);
 
         var ev = new LogEvent
         {

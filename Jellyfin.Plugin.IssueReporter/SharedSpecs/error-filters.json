@@ -27,6 +27,7 @@
   ],
   "rate_limit": [
     "\\b(?:429 Too Many Requests|Rate limit exceeded|Retry-After|quota exceeded|secondary rate limit)\\b",
+    "\\bRateLimitedException\\b|\\brate[- ]?limited\\b",
     "(?:HTTP(?:\\s+Error)?|status(?:\\s+code)?)\\s*['\":\\s]*429\\b"
   ],
   "lifecycle": [
