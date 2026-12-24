@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Jellyfin.Plugin.IssueReporter.Api;
 
 /// <summary>
-/// Serves modular repo-template v5 jellyfin-ui assets for Issue Reporter configuration pages.
+/// Serves modular repo-template v10 jellyfin-ui assets for Issue Reporter configuration pages.
 /// </summary>
 [ApiController]
 [Route("IssueReporter/ui")]

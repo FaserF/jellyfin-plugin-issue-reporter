@@ -8,11 +8,36 @@
     <link rel="stylesheet" href="/IssueReporter/ui/faserf-base.css" />
     <link rel="stylesheet" href="/IssueReporter/ui/ui-core.css" />
     <link rel="stylesheet" href="/IssueReporter/ui/faserf-jellyfin-ui.css" />
-    <script src="/IssueReporter/ui/ui-core.js"></script>
+    <script type="module" src="/IssueReporter/ui/ui-core.js"></script>
     <script src="/IssueReporter/ui/jellyfin-ui.js"></script>
+    <style>
+        .ir-status-box {
+            white-space: pre-wrap;
+            overflow-x: auto;
+            background: var(--faserf-surface-2, var(--faserf-surface));
+            color: var(--faserf-text);
+            border: 1px solid var(--faserf-border);
+            padding: var(--faserf-space-sm, 12px);
+            border-radius: var(--faserf-radius-sm, 6px);
+            margin-top: var(--faserf-space-xs, 10px);
+            font-family: var(--faserf-font-mono, monospace);
+            font-size: 0.875rem;
+            line-height: 1.45;
+            font-variant-numeric: tabular-nums;
+        }
+        @media (max-width: 640px) {
+            #IssueReporterConfigPage .content-primary {
+                padding: var(--faserf-space-xs, 12px);
+            }
+            #IssueReporterConfigPage button[is="emby-button"] {
+                min-height: 44px;
+                width: 100%;
+            }
+        }
+    </style>
 </head>
 <body>
-<div id="IssueReporterConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-select,emby-checkbox,emby-textarea">
+<div id="IssueReporterConfigPage" data-role="page" class="page type-interior pluginConfigurationPage fj-shell" data-require="emby-input,emby-button,emby-select,emby-checkbox,emby-textarea">
     <div data-role="content">
         <div class="content-primary">
             <form id="IssueReporterConfigForm">
@@ -160,7 +185,7 @@
             <hr />
             <h3>Live Status, Discovered Plugins &amp; Pending Drafts</h3>
             <button is="emby-button" type="button" id="RefreshStatusBtn" class="raised"><span>Refresh &amp; Scan Now</span></button>
-            <pre id="IssueReporterStatusBox" style="white-space: pre-wrap; background: rgba(0,0,0,0.25); padding: 12px; border-radius: 6px; margin-top: 10px;"></pre>
+            <pre id="IssueReporterStatusBox" class="ir-status-box" role="status" aria-live="polite"></pre>
         </div>
     </div>
     <script type="text/javascript">
