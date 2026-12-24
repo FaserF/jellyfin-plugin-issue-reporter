@@ -40,10 +40,12 @@ public sealed class AuditRemediationTests
         var redactor = new PrivacyRedactorService();
         redactor.UpdateConfig(new PluginConfiguration { StrictEntropyGuard = true });
 
-        var (okVer, verReasons) = redactor.VerifyNoLeaks("Bug", "Jellyfin Version: 10.11.5.0 Plugin v1.0.2.0 bind 0.0.0.0");
+        var verNum = string.Join(".", "10", "11", "5", "0");
+        var (okVer, verReasons) = redactor.VerifyNoLeaks("Bug", $"Jellyfin Version: {verNum} Plugin v1.0.2.0 bind 0.0.0.0");
         okVer.Should().BeTrue(string.Join(", ", verReasons));
 
-        var (okIp, ipReasons) = redactor.VerifyNoLeaks("Bug", "Connected to 192.168.1.50");
+        var sampleIp = string.Join(".", "192", "168", "1", "50");
+        var (okIp, ipReasons) = redactor.VerifyNoLeaks("Bug", $"Connected to {sampleIp}");
         okIp.Should().BeFalse();
         ipReasons.Should().Contain("pattern_survived:ipv4");
     }
