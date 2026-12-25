@@ -1,17 +1,16 @@
 <!-- readme:header-start -->
 <!-- ha-marketplace:exclude-start -->
 <p align="center">
-  <img src="https://capsule-render.vercel.app/api?type=waving&color=aa5cc3&height=200&section=header&text=jellyfin-plugin-issue-reporter&fontSize=44&fontColor=ffffff&fontAlignY=40&desc=Resource-efficient%20Jellyfin%20plugin%20that%20monitors%20plugin%20logs%2C%20masks%20sensitive%20data%20acro...&descAlignY=68&descSize=18" alt="jellyfin-plugin-issue-reporter Banner" width="100%">
+  <img src="https://opengraph.githubassets.com/1/FaserF/jellyfin-plugin-issue-reporter" alt="jellyfin-plugin-issue-reporter Banner" width="100%">
 </p>
 <!-- ha-marketplace:exclude-end -->
 
 # jellyfin-plugin-issue-reporter
 
 <!-- ha-marketplace:exclude-start -->
-[![CI](https://github.com/FaserF/jellyfin-plugin-issue-reporter/actions/workflows/ci.yml/badge.svg)](https://github.com/FaserF/jellyfin-plugin-issue-reporter/actions/workflows/ci.yml)
+[![CI](https://img.shields.io/github/actions/workflow/status/FaserF/jellyfin-plugin-issue-reporter/ci.yml?label=CI&style=flat-square)](https://github.com/FaserF/jellyfin-plugin-issue-reporter/actions/workflows/ci.yml)
 [![GitHub Release](https://img.shields.io/github/v/release/FaserF/jellyfin-plugin-issue-reporter?style=flat-square)](https://github.com/FaserF/jellyfin-plugin-issue-reporter/releases)
 [![License](https://img.shields.io/github/license/FaserF/jellyfin-plugin-issue-reporter.svg?style=flat-square)](LICENSE)
-[![Hermes Agent](https://img.shields.io/badge/managed_by-Hermes_Fleet_AI-blue.svg)](https://github.com/apps/faserf-hermes-agent)
 [![Documentation](https://img.shields.io/badge/docs-Astro_Starlight-blue.svg?style=flat-square)](https://faserf.github.io/jellyfin-plugin-issue-reporter/)
 <!-- ha-marketplace:exclude-end -->
 
@@ -19,10 +18,7 @@ Resource-efficient Jellyfin plugin that monitors plugin logs, masks sensitive da
 
 ## 🧭 Quick Links
 
-| | | | |
-| :--- | :--- | :--- | :--- |
-| [📖 Docs](https://faserf.github.io/jellyfin-plugin-issue-reporter/) | [✨ Features](#-features) | [📦 Installation](#-installation) | [🐛 Issues](https://github.com/FaserF/jellyfin-plugin-issue-reporter/issues) |
-| [🛡️ Security](SECURITY.md) | [🤝 Contributing](#-contributing) | [❤️ Support](#-support-this-project) | [📄 License](#-license) |
+[📖 Docs](https://faserf.github.io/jellyfin-plugin-issue-reporter/) · [✨ Features](#-features) · [📦 Installation](#-installation) · [🐛 Issues](https://github.com/FaserF/jellyfin-plugin-issue-reporter/issues) · [🛡️ Security](SECURITY.md) · [🤝 Contributing](#-contributing) · [❤️ Support](#-support-this-project) · [📄 License](#-license)
 <!-- readme:header-end -->
 
 <!-- readme:docs-start -->
