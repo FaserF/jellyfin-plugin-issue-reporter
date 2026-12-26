@@ -129,6 +129,68 @@ public sealed class IssueReporterController : ControllerBase
         return Ok(new { status });
     }
 
+    private static FaserF.Jellyfin.Common.Updates.GitHubReleaseChecker? _updateChecker;
+
+    [HttpGet("UpdateStatus")]
+    public async Task<ActionResult> GetUpdateStatus(
+        [FromQuery] string channel = "stable",
+        [FromQuery] bool force = false,
+        CancellationToken ct = default)
+    {
+        var plugin = Plugin.Instance;
+        var version = plugin?.Version.ToString()
+            ?? typeof(IssueReporterController).Assembly.GetName().Version?.ToString()
+            ?? "0.0.0";
+        var cachePath = plugin is not null ? System.IO.Path.Combine(plugin.DataFolderPath, "update-cache.json") : null;
+        var checker = _updateChecker ??= new FaserF.Jellyfin.Common.Updates.GitHubReleaseChecker(
+            new System.Net.Http.HttpClient(),
+            cachePath);
+        var result = await checker.CheckAsync("FaserF/jellyfin-plugin-issue-reporter", version, channel, force, ct: ct).ConfigureAwait(false);
+        return Ok(result);
+    }
+
+    /// <summary>
+    /// Accepts a client-side error report from any authenticated Jellyfin user (e.g. SmartHome Launcher),
+    /// runs 4-layer privacy redaction, and queues a pending draft for admin approval before GitHub posting.
+    /// </summary>
+    [HttpPost("Report")]
+    [Authorize]
+    public ActionResult SubmitClientReport([FromBody] ClientReportRequest req)
+    {
+        if (string.IsNullOrWhiteSpace(req.Message))
+        {
+            return BadRequest(new { error = "message is required" });
+        }
+
+        var raw = $"Source: {req.Source ?? "client"}\nCategory: {req.Category ?? "playback"}\nItemId: {req.ItemId ?? "-"}\n\n{req.Message}";
+        var redacted = _redactor.Redact(raw);
+        var (passed, reasons) = _redactor.VerifyNoLeaks(req.Category ?? "client-report", redacted.Text);
+        if (!passed)
+        {
+            return UnprocessableEntity(new { error = "Redaction leak guard rejected report", reasons });
+        }
+
+        var draftId = System.Guid.NewGuid().ToString("N")[..12];
+        var draft = new Jellyfin.Plugin.IssueReporter.Models.PendingDraft
+        {
+            DraftId = draftId,
+            TargetKey = string.IsNullOrWhiteSpace(req.TargetKey) ? "launcher" : req.TargetKey.Trim(),
+            TargetName = req.Source ?? "SmartHome Launcher",
+            Repo = "FaserF/smarthome-launcher",
+            Title = $"[{req.Category ?? "client"}] Client report ({draftId})",
+            Body = redacted.Text,
+            Severity = "ERROR",
+            CreatedAt = System.DateTimeOffset.UtcNow.ToString("O"),
+            TemplateUsed = "client-report",
+            DryRunOnly = false,
+        };
+        _store.StoreDraft(draft);
+        _store.Save();
+        return Ok(new { ok = true, draftId, queued = true, leakGuardPassed = true });
+    }
+
+    public sealed record ClientReportRequest(string? ItemId, string? Category, string? Message, string? Source = null, string? TargetKey = null);
+
     public sealed record RedactionRequest(string? Text);
 
     public sealed record PreviewRequest(string TargetKey, string? SampleMessage, string? Severity);

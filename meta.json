@@ -12,6 +12,7 @@
   "status": "Active",
   "autoUpdate": false,
   "assemblies": [
-    "Jellyfin.Plugin.IssueReporter.dll"
+    "Jellyfin.Plugin.IssueReporter.dll",
+    "FaserF.Jellyfin.Common.dll"
   ]
 }

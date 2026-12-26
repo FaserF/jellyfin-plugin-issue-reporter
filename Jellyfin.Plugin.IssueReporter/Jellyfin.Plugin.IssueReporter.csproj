@@ -45,6 +45,7 @@
 
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="FaserF.Jellyfin.Common" Version="11.4.0" />
   </ItemGroup>
 
   <ItemGroup>
