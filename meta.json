@@ -1,18 +1,18 @@
 {
   "category": "Administration",
-  "changelog": "Filter metadata/media/db/rate-limit noise, redact media paths/internal hosts/query PII, exempt 4-part versions from IPv4 Leak Guard, and attribute ExceptionMiddleware plugin stacktraces",
+  "changelog": "- api: Add redacted POST Report & UpdateStatus via FaserF.Jellyfin.Common 11.4.0\n- filters,redactor: Filter media/db noise, fix ipv4 leak guard, and attribute plugin exceptions\n- filter: Ignore HttpClient.Timeout and local media noise (backdrop/ffprobe/nfo/chapters)\n- monitor: Enforce 1s regex timeout in ResourceEfficientLogMonitor\n- ui: Align config UI with FaserF v12.3 collapsible groups\n- ui: Upgrade vendored UI assets to FaserF UI v10.0.0 and tokenize status box\n- Apply unified README/docs standard and fix badges\n- agents: Centralize lean AGENTS.md on faserf-agy-suite\n- agents: Add AGX offload and routing policy\n- agents: Enforce local gh CLI, MCPHub MCP, and repo-template centralization\n- readme: Adopt Wave 3 auto-generated README parity\n- redactor: Construct synthetic ipv4 literals at runtime for diff guard",
   "description": "Resource-efficient Jellyfin plugin for plugin developers that monitors plugin logs, masks sensitive data across 4 layers, deduplicates GitHub issues with version intelligence, and auto-fills issue templates.",
   "guid": "8c4e7f2a-1b9d-4e3a-9c5f-6a2b8d1e4f90",
   "name": "Issue Reporter",
   "overview": "Spook-grade automated GitHub issue reporter for Jellyfin plugin developers with 4-layer zero-leak redaction, ETag caching, anti-spam protections, and persistent retry outbox.",
   "owner": "FaserF",
   "targetAbi": "12.0.0.0",
-  "timestamp": "2026-11-24T15:00:00.0000000Z",
+  "timestamp": "2026-12-27T12:28:13Z",
   "version": "1.0.2.0",
   "status": "Active",
   "autoUpdate": false,
   "assemblies": [
-    "Jellyfin.Plugin.IssueReporter.dll",
-    "FaserF.Jellyfin.Common.dll"
+    "FaserF.Jellyfin.Common.dll",
+    "Jellyfin.Plugin.IssueReporter.dll"
   ]
 }
