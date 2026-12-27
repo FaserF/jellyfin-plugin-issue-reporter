@@ -1,4 +1,3 @@
-# Repository Configuration
 type: jellyfin-plugin
 profile: full
 openhands:
@@ -47,7 +46,7 @@ readme:
     mode: github
   quick_links: true
   show_support: true
-  show_agent_commands: true
+  show_agent_commands: false
   mode: auto
 preflight:
   enabled: true
@@ -62,6 +61,7 @@ preflight:
     i18n: false
     ux_compliance: false
     yamllint: true
+    docs_quality: true
   skip_ha_live_paths:
   - '*.md'
   - docs/**

@@ -10,61 +10,46 @@
 <!-- ha-marketplace:exclude-start -->
 [![CI](https://img.shields.io/github/actions/workflow/status/FaserF/jellyfin-plugin-issue-reporter/ci.yml?label=CI&style=flat-square)](https://github.com/FaserF/jellyfin-plugin-issue-reporter/actions/workflows/ci.yml)
 [![GitHub Release](https://img.shields.io/github/v/release/FaserF/jellyfin-plugin-issue-reporter?style=flat-square)](https://github.com/FaserF/jellyfin-plugin-issue-reporter/releases)
-[![License](https://img.shields.io/github/license/FaserF/jellyfin-plugin-issue-reporter.svg?style=flat-square)](LICENSE)
-[![Documentation](https://img.shields.io/badge/docs-Astro_Starlight-blue.svg?style=flat-square)](https://faserf.github.io/jellyfin-plugin-issue-reporter/)
+[![License](https://img.shields.io/github/license/FaserF/jellyfin-plugin-issue-reporter?style=flat-square)](LICENSE)
+[![Documentation](https://img.shields.io/badge/docs-Documentation-blue?style=flat-square)](https://faserf.github.io/jellyfin-plugin-issue-reporter/)
 <!-- ha-marketplace:exclude-end -->
 
 Resource-efficient Jellyfin plugin that monitors plugin logs, masks sensitive data across 4 layers, deduplicates GitHub issues, and auto-fills issue templates.
 
 ## 🧭 Quick Links
 
-[📖 Docs](https://faserf.github.io/jellyfin-plugin-issue-reporter/) · [✨ Features](#-features) · [📦 Installation](#-installation) · [🐛 Issues](https://github.com/FaserF/jellyfin-plugin-issue-reporter/issues) · [🛡️ Security](SECURITY.md) · [🤝 Contributing](#-contributing) · [❤️ Support](#-support-this-project) · [📄 License](#-license)
+[📖 Docs](https://faserf.github.io/jellyfin-plugin-issue-reporter/) · [📦 Installation](#-installation) · [🐛 Issues](https://github.com/FaserF/jellyfin-plugin-issue-reporter/issues) · [🛡️ Security](SECURITY.md) · [🤝 Contributing](#-contributing) · [❤️ Support](#-support-this-project) · [📄 License](#-license)
 <!-- readme:header-end -->
 
 <!-- readme:docs-start -->
 ## 📖 Website, Live Demo & Documentation
 
-> Explore the website & interactive documentation at **[https://faserf.github.io/jellyfin-plugin-issue-reporter/](https://faserf.github.io/jellyfin-plugin-issue-reporter/)** — featuring full-text search, dark/light mode, configuration guides, and FAQ.
+> Explore the documentation at **[https://faserf.github.io/jellyfin-plugin-issue-reporter/](https://faserf.github.io/jellyfin-plugin-issue-reporter/)** — configuration guides, usage examples, and troubleshooting.
 
 [🛡️ Security](https://faserf.github.io/jellyfin-plugin-issue-reporter/security/)
 <!-- readme:docs-end -->
 
 <!-- readme:auto-start -->
 
-## 🏗️ Architecture Overview
+## 🏗️ Overview
 
-Resource-efficient Jellyfin plugin that monitors plugin logs, masks sensitive data across 4 layers, deduplicates GitHub issues, and auto-fills issue templates. (`v1.0.0`)
-
-- **Type:** `jellyfin-plugin`
-- **Repository:** `https://github.com/FaserF/jellyfin-plugin-issue-reporter`
+Resource-efficient Jellyfin plugin that monitors plugin logs, masks sensitive data across 4 layers, deduplicates GitHub issues, and auto-fills issue templates.
 
 ## 📋 Prerequisites
 
 - Jellyfin Server 10.9+ (or compatible fork)
 - .NET 8 SDK (only when building from source)
 
-## 🚀 Quickstart
+## 🔌 Integrations & Protocols
 
-```bash
-git clone https://github.com/FaserF/jellyfin-plugin-issue-reporter.git
-cd jellyfin-plugin-issue-reporter
-```
-
-## ⚙️ Configuration
-
-No extra runtime configuration keys detected — uses repository defaults.
-
-## 🔗 Automatic FaserF Ecosystem Connectors
-
-| Connector | Protocol | Integration |
+| Integration | Protocol | Description |
 | :--- | :--- | :--- |
 | **Jellyfin Suite** | `auto-discovery` | Media playback, sessions & IssueReporter hooks |
 
 ## 🛠️ Troubleshooting
 
-- Check application / Home Assistant logs with `debug` logging enabled.
-- Verify `/api/health` returns `200 OK` (for services/add-ons with a web backend).
-- Open an issue at `https://github.com/FaserF/jellyfin-plugin-issue-reporter/issues` with redacted diagnostics.
+- Check application or Home Assistant logs with debug logging enabled.
+- Open an issue at `https://github.com/FaserF/jellyfin-plugin-issue-reporter/issues` with relevant log output.
 
 <!-- readme:auto-end -->
 
@@ -92,14 +77,6 @@ More sponsorship options: [https://github.com/sponsors/FaserF](https://github.co
 <!-- readme:support-end -->
 
 <!-- readme:footer-start -->
-## 🤖 Autonomous Agent Commands
-
-Interact with `faserf-hermes-agent[bot]` in issues and pull requests:
-
-- `@faserf-hermes-agent review` — Request an on-demand automated code review.
-- `@faserf-hermes-agent resolve` — Request autonomous investigation and bugfix PR generation.
-- `@faserf-hermes-agent help` — Display supported commands and capabilities.
-
 ## 🤝 Contributing
 
 Contributions, issues, and feature requests are welcome via the [issues page](https://github.com/FaserF/jellyfin-plugin-issue-reporter/issues).
